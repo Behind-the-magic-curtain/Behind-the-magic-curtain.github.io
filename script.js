@@ -178,7 +178,7 @@ function initGlobalSearchTray() {
                     <div class="search-tray-inner">
                         <div class="search-input-wrap">
                             <i class="fa-solid fa-magnifying-glass search-field-icon"></i>
-                            <input type="search" id="global-search-input" placeholder="Search shows, relaxed venues, sensory guides..." autocomplete="off">
+                            <input type="search" id="global-search-input" placeholder="Search shows, relaxed venues, ADHD/Autism/PDA parent tips..." autocomplete="off">
                             <button type="button" id="close-search-tray-btn" class="search-close-btn" aria-label="Close search">&times;</button>
                         </div>
                         <div id="global-search-results" class="search-results-dropdown" style="display:none;"></div>
@@ -241,6 +241,72 @@ function debounceSearch(fn, delay) {
     };
 }
 
+const BTMC_PARENT_TIPS_INDEX = [
+    {
+        title: "Tips for Parents: Neurodiverse Family Theatre Guide",
+        desc: "Complete parent guide for stress-free theatre trips with neurodiverse children (ADHD, Autism/ASD, PDA, AuDHD & Sensory Processing Needs).",
+        url: "tips-for-parents.html",
+        badge: "Parent Guide",
+        keywords: "tips for parents neurodiverse neurodivergentneurodiversity adhd autism asd autistic pda pathological demand avoidance audhd sensory processing spd anxious anxiety children kids family guide"
+    },
+    {
+        title: "PDA Profile Strategies: Protecting Autonomy & Low-Demand Theatre Trips",
+        desc: "How to support children with Pathological Demand Avoidance (PDA) at the theatre using declarative language, seat/snack choices, and no-pressure exit plans.",
+        url: "tips-for-parents.html#tip-pda-autonomy",
+        badge: "PDA & Autism Tip",
+        keywords: "pda pathological demand avoidance autonomy low demand declarative language choices anxiety meltdown overwhelm trapped autism asd audhd neurodiverse tips for parents"
+    },
+    {
+        title: "Look for Relaxed Performances (ADHD, Autism & Sensory Friendly)",
+        desc: "House lights stay dimly lit, harsh strobes and loud bangs are softened, shushing is banned, and quiet breakout rooms are available.",
+        url: "tips-for-parents.html#tip-relaxed-performances",
+        badge: "Relaxed Theatre Tip",
+        keywords: "relaxed performance autism asd adhd pda audhd sensory friendly spd stimming fidgeting chill out room quiet space lights noise tips for parents"
+    },
+    {
+        title: "Pre-Load with Visual Stories, Trailers & Theatre Photos",
+        desc: "Reduce fear of the unknown for autistic and anxious children by previewing YouTube clips, auditorium photos, and venue Visual Stories.",
+        url: "tips-for-parents.html#tip-visual-stories",
+        badge: "Autism & Anxiety Tip",
+        keywords: "autism asd autistic visual story social story youtube trailers photos predictability fear of the unknown anxiety pre-load audhd pda tips for parents"
+    },
+    {
+        title: "Book an Aisle Seat for Movement & Brain Breaks",
+        desc: "An aisle seat offers an immediate, low-stress exit for ADHD movement breaks, toilet trips, or PDA/Autism sensory breathers in the foyer.",
+        url: "tips-for-parents.html#tip-aisle-seat",
+        badge: "ADHD & PDA Tip",
+        keywords: "aisle seat movement break brain break exit escape route adhd restless pda trapped autism foyer toilet tips for parents"
+    },
+    {
+        title: "Pack a Silent Fidget Bag & Sensory Toolkit",
+        desc: "Keep restless hands regulated during quieter dialogue moments with silent fidgets like Tangles, marble mesh, or soft silicone poppers.",
+        url: "tips-for-parents.html#tip-fidget-bag",
+        badge: "ADHD & Sensory Tip",
+        keywords: "fidget bag silent fidgets tangle popper marble mesh adhd focus restless hands sensory bag toolkit spd autism tips for parents"
+    },
+    {
+        title: "Silent Snacks & Oral Proprioceptive Regulation",
+        desc: "Ditch noisy crinkly wrappers by decanting treats into tubs or pouches, and pack chewy sweets or a straw bottle for calming oral sensory input.",
+        url: "tips-for-parents.html#tip-silent-snacks",
+        badge: "Sensory Tip",
+        keywords: "silent snacks wrappers tubs pouches chewy straw proprioceptive oral sensory regulation noise distraction autism adhd spd tips for parents"
+    },
+    {
+        title: "Bring Familiar Ear Defenders for Live Bands & Crowd Noise",
+        desc: "Packing your child's own comfortable ear defenders or noise-filtering earplugs provides an instant safety net for loud panto cheering and music.",
+        url: "tips-for-parents.html#tip-ear-defenders",
+        badge: "Auditory Tip",
+        keywords: "ear defenders loops earplugs loud noise auditory overload sensitivity band applause shouting panto autism adhd spd sensory tips for parents"
+    },
+    {
+        title: "Plan for Blackouts, Intervals & Transition Warnings",
+        desc: "Check running times in advance and give gentle two-minute transition warnings before auditorium lights dim or intervals begin.",
+        url: "tips-for-parents.html#tip-transitions-intervals",
+        badge: "Autism & ADHD Tip",
+        keywords: "transitions interval blackout dark running time warning schedule autism asd adhd pda waiting queues tips for parents"
+    }
+];
+
 async function handleGlobalSearchInput(e) {
     const query = e.target.value.trim().toLowerCase();
     const resultsContainer = document.getElementById('global-search-results');
@@ -254,19 +320,49 @@ async function handleGlobalSearchInput(e) {
     resultsContainer.innerHTML = '<p class="search-msg"><i class="fa-solid fa-spinner fa-spin"></i> Searching...</p>';
 
     try {
-        const [reviews, whatson, theatres, news, dlp] = await Promise.all([
+        const [reviews, whatson, theatres, news, dlp, guides] = await Promise.all([
             fetch('data/reviews.json').then(r => r.ok ? r.json() : []).catch(() => []),
             fetch('data/whatson.json').then(r => r.ok ? r.json() : []).catch(() => []),
             fetch('data/theatres.json').then(r => r.ok ? r.json() : []).catch(() => []),
             fetch('data/news.json').then(r => r.ok ? r.json() : []).catch(() => []),
-            fetch('data/disneyland.json').then(r => r.ok ? r.json() : [])
+            fetch('data/disneyland.json').then(r => r.ok ? r.json() : []).catch(() => []),
+            fetch('data/guides.json').then(r => r.ok ? r.json() : []).catch(() => [])
         ]);
 
         let matches = [];
 
+        BTMC_PARENT_TIPS_INDEX.forEach(tip => {
+            const hay = `${tip.title} ${tip.desc} ${tip.keywords}`.toLowerCase();
+            if (hay.includes(query)) {
+                matches.push({
+                    type: 'Tips for Parents',
+                    title: tip.title,
+                    desc: tip.desc,
+                    url: tip.url,
+                    badge: tip.badge
+                });
+            }
+        });
+
+        guides.forEach(g => {
+            if (g.status === 'draft') return;
+            const hay = `${g.title} ${g.subtitle || ''} ${g.season || ''} ${g.region || ''} ${g.standfirst || ''} ${(g.highlights || []).join(' ')} ${g.extractedText || ''}`.toLowerCase();
+            if (hay.includes(query)) {
+                matches.push({
+                    type: 'Family Guide',
+                    title: g.title,
+                    desc: g.standfirst || g.subtitle || 'Free interactive & downloadable West Midlands family guide',
+                    url: `family-guides.html?q=${encodeURIComponent(query)}`,
+                    badge: g.season || 'Family Guide'
+                });
+            }
+        });
+
         reviews.forEach(r => {
             if (r.status === 'draft') return;
-            if (`${r.title} ${r.summary} ${r.subtitle || ''}`.toLowerCase().includes(query)) {
+            const tagKeywords = `${r.tags?.adhd ? 'adhd neurodiverse neurodivergent sensory strategy' : ''} ${r.tags?.sensory ? 'sensory notes autism asd ear defenders' : ''} ${r.age || ''}`;
+            const plainTips = (r.tipsHtml || '').replace(/<[^>]+>/g, ' ');
+            if (`${r.title} ${r.summary} ${r.subtitle || ''} ${tagKeywords} ${plainTips}`.toLowerCase().includes(query)) {
                 matches.push({ type: 'Review', title: r.title, desc: r.summary, url: r.slug, badge: `${r.rating}★ Review` });
             }
         });
@@ -279,7 +375,7 @@ async function handleGlobalSearchInput(e) {
 
         theatres.forEach(t => {
             if (`${t.name} ${t.location} ${t.accessibility} ${t.relaxed || ''}`.toLowerCase().includes(query)) {
-                matches.push({ type: 'Theatre Guide', title: t.name, desc: `${t.location} - ${t.accessibility.substring(0, 80)}...`, url: `theatre-guide.html?q=${encodeURIComponent(t.name)}`, badge: 'Venue' });
+                matches.push({ type: 'Theatre Guide', title: t.name, desc: `${t.location} - ${t.accessibility.replace(/<[^>]+>/g, ' ').substring(0, 80)}...`, url: `theatre-guide.html?q=${encodeURIComponent(t.name)}`, badge: 'Venue' });
             }
         });
 
@@ -301,7 +397,7 @@ async function handleGlobalSearchInput(e) {
             return;
         }
 
-        resultsContainer.innerHTML = matches.slice(0, 8).map(m => `
+        resultsContainer.innerHTML = matches.slice(0, 10).map(m => `
             <a href="${m.url}" class="search-result-card">
                 <div class="result-header">
                     <span class="result-title">${m.title}</span>
@@ -327,6 +423,8 @@ function initDynamicPages() {
     if (document.querySelector('#news-feed-list')) loadNewsDirectory();
     if (document.querySelector('#panto-list')) loadPantomimeDirectory();
     if (document.querySelector('#dlp-rater-list')) initInteractiveDisneylandRater();
+    if (document.getElementById('guides-directory-list')) loadFamilyGuidesDirectory();
+    if (document.body && document.body.classList.contains('page-guide-reader')) initOnPageGuideReader();
 }
 
 /* --- 5. Interactive Disneyland Paris Rater Engine --- */
@@ -1298,7 +1396,16 @@ async function loadFeaturedNews() {
 async function loadReviewsDirectory() {
     const container = document.getElementById('all-reviews-grid');
     const filterButtons = document.querySelectorAll('.filter-btn');
+    const paginationWrap = document.getElementById('reviews-pagination-wrap');
+    const viewMoreBtn = document.getElementById('reviews-view-more-btn');
+    const moreCounter = document.getElementById('reviews-more-counter');
+    const endMsg = document.getElementById('reviews-end-msg');
     if (!container) return;
+
+    const PAGE_SIZE = 9;
+    let visibleCount = PAGE_SIZE;
+    let currentFilter = 'all';
+
     try {
         const res = await fetch('data/reviews.json');
         if (!res.ok) return;
@@ -1307,7 +1414,8 @@ async function loadReviewsDirectory() {
             .filter(r => r.status === 'published')
             .sort((a, b) => (Number(a.rank) || 999) - (Number(b.rank) || 999));
 
-        const render = (filter = 'all') => {
+        const render = (filter = currentFilter) => {
+            currentFilter = filter;
             const filtered = allReviews.filter(r => {
                 if (filter === 'all') return true;
                 if (filter === 'adhd') return r.tags && r.tags.adhd;
@@ -1328,16 +1436,54 @@ async function loadReviewsDirectory() {
                 }
                 return true;
             });
-            container.innerHTML = filtered.length > 0 ? filtered.map(r => buildReviewCardHTML(r)).join('') : '<p style="text-align: center; color: var(--color-text-light); margin: 30px 0;">No reviews match this filter.</p>';
+
+            const totalMatching = filtered.length;
+            const toShow = filtered.slice(0, visibleCount);
+
+            if (totalMatching === 0) {
+                container.innerHTML = '<p style="text-align: center; color: var(--color-text-light); margin: 30px 0; grid-column: 1 / -1;">No reviews match this filter.</p>';
+                if (paginationWrap) paginationWrap.style.display = 'none';
+                return;
+            }
+
+            container.innerHTML = toShow.map(r => buildReviewCardHTML(r)).join('');
+
+            if (paginationWrap) {
+                paginationWrap.style.display = 'block';
+            }
+
+            const remaining = totalMatching - toShow.length;
+            if (viewMoreBtn) {
+                if (remaining > 0) {
+                    viewMoreBtn.style.display = 'inline-flex';
+                    if (moreCounter) {
+                        moreCounter.textContent = `+${Math.min(remaining, PAGE_SIZE)}`;
+                    }
+                } else {
+                    viewMoreBtn.style.display = 'none';
+                }
+            }
+
+            if (endMsg) {
+                endMsg.style.display = (totalMatching > PAGE_SIZE && remaining === 0) ? 'block' : 'none';
+            }
         };
 
         render('all');
+
+        if (viewMoreBtn) {
+            viewMoreBtn.addEventListener('click', () => {
+                visibleCount += PAGE_SIZE;
+                render(currentFilter);
+            });
+        }
 
         filterButtons.forEach(btn => {
             btn.addEventListener('click', () => {
                 filterButtons.forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
-                render(btn.getAttribute('data-filter'));
+                visibleCount = PAGE_SIZE; // Reset to first 9 on filter change
+                render(btn.getAttribute('data-filter') || 'all');
             });
         });
     } catch (e) {}
@@ -1558,15 +1704,631 @@ function handleFooterNewsletterSubmit() {
     const email = emailInput.value.trim().toLowerCase();
     if (!email || !email.includes('@')) return;
 
-    document.getElementById('footer_gform_optin').value = "Yes - Join Club";
+    document.getElementById('footer_gform_optin').value = "Opted In - BTMC Family Club";
     document.getElementById('footer_gform_contact').value = `${name || 'Friend'} (${email})`;
-    document.getElementById('footer_gform_diary').value = "General Website Footer Signup";
+    document.getElementById('footer_gform_diary').value = `General Website Footer Signup [SOURCE: FOOTER_CLUB] Joined via Global Website Footer (${window.location.pathname.split('/').pop() || 'index.html'})`;
     document.getElementById('native_footer_form').submit();
 
     nameInput.value = '';
     emailInput.value = '';
-    showBtmcToast(`Welcome ${name || ''}! Check your inbox for a welcome email.`);
+    showBtmcToast(`Welcome ${name || ''}! You're subscribed for future family guides & updates.`);
 }
+
+/* --- 12B. Family Guides Directory, Dynamic Background SEO/GEO Schema & Continuous Scroll PDF.js Reader --- */
+let loadedGuidesCatalog = [];
+let activeGuideRecord = null;
+let pdfDocInstance = null;
+let totalPdfPages = 1;
+let currentPdfZoom = 1.0;
+let pdfRenderGeneration = 0;
+
+function escapeGuideHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+async function downloadGuidePdf(pdfPath, suggestedName, btnEl) {
+    if (!pdfPath) return;
+    const cleanFileName = (suggestedName || pdfPath.split('/').pop() || 'BTMC-Family-Guide.pdf').replace(/[^a-zA-Z0-9._-]/g, '-');
+    const originalHtml = btnEl ? btnEl.innerHTML : '';
+
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Downloading...';
+    }
+
+    try {
+        const res = await fetch(pdfPath, { credentials: 'same-origin', cache: 'no-cache' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const buffer = await res.arrayBuffer();
+        const headerBytes = new Uint8Array(buffer.slice(0, 5));
+        const headerStr = String.fromCharCode(...headerBytes);
+
+        // Verify payload is an actual PDF binary (%PDF-) and not an HTML cookie check page
+        if (!headerStr.startsWith('%PDF')) {
+            throw new Error('Unexpected response format while fetching PDF');
+        }
+
+        const blob = new Blob([buffer], { type: 'application/pdf' });
+        const blobUrl = URL.createObjectURL(blob);
+
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = cleanFileName.endsWith('.pdf') ? cleanFileName : `${cleanFileName}.pdf`;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+        if (typeof showBtmcToast === 'function') {
+            showBtmcToast('Your PDF guide download has started!');
+        }
+    } catch (err) {
+        console.warn('Direct Blob PDF download fallback:', err);
+        const fallbackLink = document.createElement('a');
+        fallbackLink.href = pdfPath;
+        fallbackLink.download = cleanFileName;
+        document.body.appendChild(fallbackLink);
+        fallbackLink.click();
+        document.body.removeChild(fallbackLink);
+    } finally {
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.innerHTML = originalHtml;
+        }
+    }
+}
+window.downloadGuidePdf = downloadGuidePdf;
+
+function downloadActiveGuidePdf(btnEl) {
+    const pdfPath = (activeGuideRecord && activeGuideRecord.pdfFile)
+        ? activeGuideRecord.pdfFile
+        : 'guides/The-Ultimate-Midlands-Festive-Guide-2026.pdf';
+    const fileName = pdfPath.split('/').pop() || 'The-Ultimate-Midlands-Festive-Guide-2026.pdf';
+    downloadGuidePdf(pdfPath, fileName, btnEl);
+}
+window.downloadActiveGuidePdf = downloadActiveGuidePdf;
+
+function injectDynamicGuidesSchema(guides) {
+    if (!Array.isArray(guides) || guides.length === 0) return;
+    let schemaTag = document.getElementById('btmc-dynamic-guides-schema');
+    if (!schemaTag) {
+        schemaTag = document.createElement('script');
+        schemaTag.type = 'application/ld+json';
+        schemaTag.id = 'btmc-dynamic-guides-schema';
+        document.head.appendChild(schemaTag);
+    }
+
+    const domain = 'https://behindthemagiccurtain.co.uk';
+    const itemListElements = guides.map((g, idx) => {
+        const mentionedLinks = Array.isArray(g.extractedLinks)
+            ? g.extractedLinks.map(l => ({
+                "@type": "WebPage",
+                "name": l.label || l.url,
+                "url": l.url
+            }))
+            : [];
+
+        return {
+            "@type": "ListItem",
+            "position": idx + 1,
+            "item": {
+                "@type": "PublicationIssue",
+                "@id": `${domain}/family-guides.html#${g.id}`,
+                "name": g.title,
+                "headline": `${g.title}${g.subtitle ? ' — ' + g.subtitle : ''}`,
+                "issueNumber": g.season || "Seasonal Edition",
+                "datePublished": g.datePublished || new Date().toISOString().split('T')[0],
+                "inLanguage": "en-GB",
+                "isAccessibleForFree": true,
+                "image": `${domain}/images/${g.coverImage}`,
+                "url": `${domain}/${g.slug || g.pdfFile}`,
+                "description": g.standfirst || g.subtitle || g.title,
+                "keywords": `${g.season || ''}, ${g.region || 'West Midlands'}, family guide, things to do with kids, accessible theatre shows, family days out, SEN sessions`,
+                "text": g.extractedText || '',
+                "mentions": mentionedLinks,
+                "publisher": {
+                    "@type": "Organization",
+                    "name": "Behind the Magic Curtain",
+                    "url": domain
+                }
+            }
+        };
+    });
+
+    const schemaPayload = {
+        "@context": "https://schema.org",
+        "@type": "ItemList",
+        "name": "Behind the Magic Curtain West Midlands Family Guides Catalog",
+        "numberOfItems": guides.length,
+        "itemListElement": itemListElements
+    };
+
+    schemaTag.textContent = JSON.stringify(schemaPayload);
+}
+
+function getGuideReaderUrl(g) {
+    if (g && g.slug) return g.slug;
+    const slugFromTitle = (g && g.title)
+        ? `${g.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}.html`
+        : '';
+    if (slugFromTitle) return slugFromTitle;
+    return `guide-reader.html?guide=${encodeURIComponent((g && g.id) || 'guide_midlands_festive_2026')}`;
+}
+
+function buildFeaturedGuideSpotlightHTML(g) {
+    const highlights = Array.isArray(g.highlights) ? g.highlights.filter(Boolean) : [];
+    const highlightsHTML = highlights.length > 0 ? `
+        <div class="guide-highlights-box">
+            <h3>What's Inside This Guide:</h3>
+            <ul class="guide-highlights-list">
+                ${highlights.map(h => `<li>${escapeGuideHtml(h)}</li>`).join('')}
+            </ul>
+        </div>
+    ` : '';
+
+    const pageCountText = g.pageCount ? `${g.pageCount} Pages &bull; ` : '';
+    const pdfFileName = (g.pdfFile || '').split('/').pop() || 'BTMC-Family-Guide.pdf';
+    const readerUrl = getGuideReaderUrl(g);
+    const versionParam = g.updatedAt ? `?v=${encodeURIComponent(g.updatedAt.replace(/[^0-9]/g, '').slice(0, 14))}` : '';
+
+    return `
+    <article class="guide-spotlight-card" id="${escapeGuideHtml(g.id)}">
+        <a href="${escapeGuideHtml(readerUrl)}" class="guide-cover-wrap" style="text-decoration:none;" title="Click to read ${escapeGuideHtml(g.title)}">
+            <img src="images/${escapeGuideHtml(g.coverImage)}${versionParam}" alt="Front cover of ${escapeGuideHtml(g.title)}" loading="eager" onerror="this.onerror=null; this.src='images/festive-guide-2026-cover.webp';">
+            <span class="guide-cover-caption"><i class="fa-solid fa-book-open-reader"></i> Tap Cover to Open Interactive Reader</span>
+        </a>
+        <div class="guide-spotlight-body">
+            <div class="guide-meta-kicker">
+                <span>${escapeGuideHtml(g.season || 'Seasonal Guide')}</span>
+                <span aria-hidden="true">&bull;</span>
+                <span>${escapeGuideHtml(g.region || 'West Midlands')}</span>
+                <span aria-hidden="true">&bull;</span>
+                <span>${pageCountText}Free Digital &amp; Printable PDF</span>
+            </div>
+            <h2 class="guide-spotlight-title">${escapeGuideHtml(g.title)}</h2>
+            ${g.subtitle ? `<p class="guide-spotlight-subtitle">${escapeGuideHtml(g.subtitle)}</p>` : ''}
+            <p class="guide-standfirst">${escapeGuideHtml(g.standfirst)}</p>
+            ${highlightsHTML}
+            <div class="guide-action-bar">
+                <a href="${escapeGuideHtml(readerUrl)}" class="btn btn-primary" style="text-decoration:none;">
+                    <i class="fa-solid fa-book-open-reader"></i> Read Interactive Guide
+                </a>
+                <button type="button" class="btn btn-secondary" onclick="downloadGuidePdf('${escapeGuideHtml(g.pdfFile)}${versionParam}', '${escapeGuideHtml(pdfFileName)}', this)">
+                    <i class="fa-solid fa-file-arrow-down"></i> Download Free PDF
+                </button>
+            </div>
+        </div>
+    </article>`;
+}
+
+function buildArchiveGuideCardHTML(g) {
+    const pdfFileName = (g.pdfFile || '').split('/').pop() || 'BTMC-Family-Guide.pdf';
+    const readerUrl = getGuideReaderUrl(g);
+    const versionParam = g.updatedAt ? `?v=${encodeURIComponent(g.updatedAt.replace(/[^0-9]/g, '').slice(0, 14))}` : '';
+    return `
+    <article class="guide-archive-card" id="${escapeGuideHtml(g.id)}">
+        <a href="${escapeGuideHtml(readerUrl)}" style="display:block; text-decoration:none;" title="Open ${escapeGuideHtml(g.title)}">
+            <img src="images/${escapeGuideHtml(g.coverImage)}${versionParam}" alt="Cover of ${escapeGuideHtml(g.title)}" loading="lazy" onerror="this.onerror=null; this.src='images/festive-guide-2026-cover.webp';">
+        </a>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+            <div class="guide-meta-kicker" style="font-size:0.76rem;">
+                <span>${escapeGuideHtml(g.season || 'Family Guide')}</span>
+                <span aria-hidden="true">&bull;</span>
+                <span>${escapeGuideHtml(g.region || 'West Midlands')}</span>
+            </div>
+            <h3 style="margin:0; font-size:1.25rem; font-family:var(--font-heading); color:var(--color-text);">${escapeGuideHtml(g.title)}</h3>
+            ${g.subtitle ? `<p style="margin:0; font-size:0.88rem; font-weight:600; color:var(--color-primary);">${escapeGuideHtml(g.subtitle)}</p>` : ''}
+            <p style="margin:0; font-size:0.88rem; color:#475569; line-height:1.55;">${escapeGuideHtml(g.standfirst)}</p>
+            <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:4px;">
+                <a href="${escapeGuideHtml(readerUrl)}" class="btn btn-primary" style="padding:9px 16px; font-size:0.85rem; text-decoration:none;">
+                    <i class="fa-solid fa-book-open-reader"></i> Read Guide
+                </a>
+                <button type="button" class="btn btn-secondary" style="padding:9px 16px; font-size:0.85rem;" onclick="downloadGuidePdf('${escapeGuideHtml(g.pdfFile)}${versionParam}', '${escapeGuideHtml(pdfFileName)}', this)">
+                    <i class="fa-solid fa-file-arrow-down"></i> Download PDF
+                </button>
+            </div>
+        </div>
+    </article>`;
+}
+
+async function loadFamilyGuidesDirectory() {
+    const container = document.getElementById('guides-directory-list');
+    const searchInput = document.getElementById('guides-search-input');
+    const paginationWrap = document.getElementById('guides-pagination-wrap');
+    const viewMoreBtn = document.getElementById('guides-view-more-btn');
+    const moreCounter = document.getElementById('guides-more-counter');
+    const endMsg = document.getElementById('guides-end-msg');
+    if (!container) return;
+
+    const PAGE_SIZE = 3;
+    let visibleCount = PAGE_SIZE;
+
+    try {
+        const res = await fetch('data/guides.json');
+        if (!res.ok) throw new Error('Could not load data/guides.json');
+        const allGuides = await res.json();
+
+        loadedGuidesCatalog = allGuides
+            .filter(g => g.status !== 'draft')
+            .sort((a, b) => (Number(a.rank) || 999) - (Number(b.rank) || 999));
+
+        if (loadedGuidesCatalog.length > 0) {
+            activeGuideRecord = loadedGuidesCatalog[0];
+            injectDynamicGuidesSchema(loadedGuidesCatalog);
+        }
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const initialQuery = urlParams.get('q') || '';
+        const autoOpenGuideId = urlParams.get('guide') || urlParams.get('open');
+
+        if (initialQuery && searchInput) {
+            searchInput.value = initialQuery;
+        }
+
+        const render = () => {
+            const q = searchInput ? searchInput.value.toLowerCase().trim() : '';
+
+            const filtered = loadedGuidesCatalog.filter(g => {
+                if (!q) return true;
+                const highlightsStr = Array.isArray(g.highlights) ? g.highlights.join(' ') : '';
+                const linksStr = Array.isArray(g.extractedLinks) ? g.extractedLinks.map(l => `${l.label} ${l.url}`).join(' ') : '';
+                const haystack = `${g.title || ''} ${g.subtitle || ''} ${g.season || ''} ${g.region || ''} ${g.standfirst || ''} ${highlightsStr} ${g.extractedText || ''} ${linksStr}`.toLowerCase();
+                const words = q.split(/\s+/).filter(Boolean);
+                return haystack.includes(q) || words.every(w => haystack.includes(w));
+            });
+
+            const totalMatching = filtered.length;
+            const toShow = filtered.slice(0, visibleCount);
+
+            if (totalMatching === 0) {
+                container.innerHTML = `
+                <div style="text-align: center; padding: 48px 20px; background: #fff; border-radius: 14px; border: 1.5px dashed var(--color-border); margin: 20px 0;">
+                    <i class="fa-solid fa-book-open" style="font-size: 2.3rem; color: var(--color-primary); margin-bottom: 12px; display: inline-block;"></i>
+                    <h3 style="font-size: 1.25rem; margin-bottom: 8px; font-family: var(--font-heading);">No family guides matched "${escapeGuideHtml(q)}"</h3>
+                    <p style="color: var(--color-text-light); max-width: 460px; margin: 0 auto 18px auto; font-size: 0.92rem;">Try clearing your search to view all seasonal West Midlands family guides, theatre shows, and days out.</p>
+                    <button type="button" class="btn btn-secondary" id="guides-reset-search-btn" style="padding: 9px 22px;">Show All Guides</button>
+                </div>`;
+                const resetBtn = document.getElementById('guides-reset-search-btn');
+                if (resetBtn) {
+                    resetBtn.addEventListener('click', () => {
+                        if (searchInput) searchInput.value = '';
+                        visibleCount = PAGE_SIZE;
+                        render();
+                    });
+                }
+                if (paginationWrap) paginationWrap.style.display = 'none';
+                return;
+            }
+
+            const featuredGuide = toShow[0];
+            const archiveGuides = toShow.slice(1);
+
+            let html = buildFeaturedGuideSpotlightHTML(featuredGuide);
+            if (archiveGuides.length > 0) {
+                html += `
+                <div style="margin-top: 40px;">
+                    <h2 style="font-size: 1.5rem; font-family: var(--font-heading); color: var(--color-text); margin-bottom: 16px; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;">
+                        More Midlands Family Guides &amp; Seasonal Editions
+                    </h2>
+                    <div class="guides-archive-grid">
+                        ${archiveGuides.map(g => buildArchiveGuideCardHTML(g)).join('')}
+                    </div>
+                </div>`;
+            }
+
+            container.innerHTML = html;
+
+            const remaining = totalMatching - toShow.length;
+            if (paginationWrap) {
+                paginationWrap.style.display = (totalMatching > PAGE_SIZE || remaining > 0) ? 'block' : 'none';
+            }
+            if (viewMoreBtn) {
+                if (remaining > 0) {
+                    viewMoreBtn.style.display = 'inline-flex';
+                    if (moreCounter) {
+                        moreCounter.textContent = `+${Math.min(remaining, PAGE_SIZE)}`;
+                    }
+                } else {
+                    viewMoreBtn.style.display = 'none';
+                }
+            }
+            if (endMsg) {
+                endMsg.style.display = (totalMatching > PAGE_SIZE && remaining === 0) ? 'block' : 'none';
+            }
+        };
+
+        render();
+
+        if (viewMoreBtn) {
+            viewMoreBtn.addEventListener('click', () => {
+                visibleCount += PAGE_SIZE;
+                render();
+            });
+        }
+
+        if (searchInput) {
+            searchInput.addEventListener('input', () => {
+                visibleCount = PAGE_SIZE;
+                render();
+            });
+        }
+
+        if (autoOpenGuideId) {
+            const target = loadedGuidesCatalog.find(g => g.id === autoOpenGuideId);
+            if (target) {
+                openInteractiveGuideReader(target.id);
+            }
+        }
+    } catch (err) {
+        console.warn('Guides directory fallback:', err);
+    }
+}
+
+async function initOnPageGuideReader() {
+    const scrollContainer = document.getElementById('pdf-pages-scroll-container');
+    if (!scrollContainer) return;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const guideId = urlParams.get('guide') || 'guide_midlands_festive_2026';
+    const directPdf = urlParams.get('pdf');
+    const directTitle = urlParams.get('title');
+
+    let guide = null;
+    try {
+        const res = await fetch('data/guides.json');
+        if (res.ok) {
+            const allGuides = await res.json();
+            loadedGuidesCatalog = allGuides;
+            guide = allGuides.find(g => g.id === guideId) || allGuides[0];
+        }
+    } catch (e) {
+        console.warn('Could not load guides catalog on reader page:', e);
+    }
+
+    // If this is a catalog Family Guide with a pre-built static HTML page, redirect to it for instant loading
+    if (!directPdf && guide && guide.slug) {
+        window.location.replace(guide.slug);
+        return;
+    }
+
+    if (directPdf) {
+        guide = {
+            id: guideId,
+            title: directTitle || 'Behind the Magic Curtain Family Guide',
+            pdfFile: directPdf,
+            pageCount: 1
+        };
+    } else if (!guide) {
+        window.location.replace('the-ultimate-midlands-festive-guide-2026.html');
+        return;
+    }
+
+    activeGuideRecord = guide;
+    document.title = `${guide.title} | Interactive Reader | Behind the Magic Curtain`;
+
+    const titleEl = document.getElementById('pdf-reader-doc-title');
+    const pageCountEl = document.getElementById('pdf-page-count-label');
+    if (titleEl) titleEl.textContent = guide.title;
+    if (pageCountEl) pageCountEl.textContent = 'Loading Guide...';
+
+    currentPdfZoom = 1.0;
+
+    if (!window.pdfjsLib) {
+        downloadActiveGuidePdf();
+        return;
+    }
+
+    try {
+        const loadingTask = window.pdfjsLib.getDocument(guide.pdfFile);
+        pdfDocInstance = await loadingTask.promise;
+        totalPdfPages = pdfDocInstance.numPages;
+        if (pageCountEl) pageCountEl.textContent = `${totalPdfPages} Pages`;
+        await renderAllGuidePdfPages();
+    } catch (err) {
+        console.error('Error loading interactive PDF on page:', err);
+        scrollContainer.innerHTML = `
+            <div style="background:#1e293b; color:#fff; padding:32px; border-radius:12px; text-align:center; max-width:520px; margin:40px auto;">
+                <h2 style="margin-top:0; color:#ffd700;">Ready to Download</h2>
+                <p style="color:#cbd5e1; margin-bottom:20px;">Click below to download the full PDF guide directly to your device.</p>
+                <button type="button" class="btn btn-primary" onclick="downloadActiveGuidePdf(this)">
+                    <i class="fa-solid fa-file-arrow-down"></i> Download Free PDF
+                </button>
+            </div>`;
+    }
+}
+window.initOnPageGuideReader = initOnPageGuideReader;
+
+function openInteractiveGuideReader(guideId) {
+    const targetId = guideId || 'guide_midlands_festive_2026';
+    const matched = Array.isArray(loadedGuidesCatalog) ? loadedGuidesCatalog.find(g => g.id === targetId) : null;
+    const url = matched ? getGuideReaderUrl(matched) : 'the-ultimate-midlands-festive-guide-2026.html';
+    window.location.href = url;
+}
+window.openInteractiveGuideReader = openInteractiveGuideReader;
+
+async function renderAllGuidePdfPages() {
+    if (!pdfDocInstance) return;
+    const scrollContainer = document.getElementById('pdf-pages-scroll-container');
+    const viewportContainer = document.getElementById('pdf-reader-viewport');
+    if (!scrollContainer) return;
+
+    const myGeneration = ++pdfRenderGeneration;
+    scrollContainer.innerHTML = '';
+
+    const availableWidth = Math.min((viewportContainer ? viewportContainer.clientWidth : window.innerWidth) - 20, 860);
+    const outputScale = Math.min(window.devicePixelRatio || 1, 2.0);
+
+    // Create all page stage placeholders first so vertical scroll layout is immediate
+    const pageStages = [];
+    for (let pageNum = 1; pageNum <= totalPdfPages; pageNum++) {
+        const stage = document.createElement('div');
+        stage.className = 'pdf-page-stage';
+        stage.dataset.pageNumber = String(pageNum);
+
+        const canvas = document.createElement('canvas');
+        const annotLayer = document.createElement('div');
+        annotLayer.className = 'pdf-annotation-layer';
+
+        const pill = document.createElement('span');
+        pill.className = 'pdf-page-number-pill';
+        pill.textContent = `Page ${pageNum} / ${totalPdfPages}`;
+
+        stage.appendChild(canvas);
+        stage.appendChild(annotLayer);
+        stage.appendChild(pill);
+        scrollContainer.appendChild(stage);
+        pageStages.push({ pageNum, stage, canvas, annotLayer });
+    }
+
+    // Sequentially render each page into its stacked stage with clickable UTM link overlays
+    for (const item of pageStages) {
+        if (myGeneration !== pdfRenderGeneration || !pdfDocInstance) return;
+        try {
+            const page = await pdfDocInstance.getPage(item.pageNum);
+            if (myGeneration !== pdfRenderGeneration) return;
+
+            const unscaledViewport = page.getViewport({ scale: 1 });
+            const baseScale = Math.max(0.4, availableWidth / unscaledViewport.width);
+            const cssScale = baseScale * currentPdfZoom;
+
+            const cssViewport = page.getViewport({ scale: cssScale });
+            const renderViewport = page.getViewport({ scale: cssScale * outputScale });
+
+            item.canvas.width = Math.floor(renderViewport.width);
+            item.canvas.height = Math.floor(renderViewport.height);
+            item.canvas.style.width = `${Math.floor(cssViewport.width)}px`;
+            item.canvas.style.height = 'auto';
+
+            item.annotLayer.style.width = '100%';
+            item.annotLayer.style.height = '100%';
+            item.annotLayer.innerHTML = '';
+
+            const ctx = item.canvas.getContext('2d');
+            await page.render({
+                canvasContext: ctx,
+                viewport: renderViewport
+            }).promise;
+
+            const annotations = await page.getAnnotations();
+            const vpW = cssViewport.width || 1;
+            const vpH = cssViewport.height || 1;
+
+            annotations.forEach(annot => {
+                const targetUrl = annot.url || annot.unsafeUrl;
+                if (annot.subtype === 'Link' && targetUrl && annot.rect) {
+                    const rect = cssViewport.convertToViewportRectangle(annot.rect);
+                    const x1 = Math.min(rect[0], rect[2]);
+                    const y1 = Math.min(rect[1], rect[3]);
+                    const width = Math.abs(rect[2] - rect[0]);
+                    const height = Math.abs(rect[3] - rect[1]);
+
+                    const leftPct = (x1 / vpW) * 100;
+                    const topPct = (y1 / vpH) * 100;
+                    const widthPct = (width / vpW) * 100;
+                    const heightPct = (height / vpH) * 100;
+
+                    const linkEl = document.createElement('a');
+                    linkEl.href = targetUrl;
+                    linkEl.target = '_blank';
+                    linkEl.rel = 'noopener noreferrer';
+                    linkEl.className = 'pdf-annotation-link';
+                    linkEl.setAttribute('aria-label', `Open link: ${targetUrl}`);
+                    linkEl.style.left = `${leftPct.toFixed(4)}%`;
+                    linkEl.style.top = `${topPct.toFixed(4)}%`;
+                    linkEl.style.width = `${widthPct.toFixed(4)}%`;
+                    linkEl.style.height = `${heightPct.toFixed(4)}%`;
+
+                    item.annotLayer.appendChild(linkEl);
+                }
+            });
+        } catch (e) {
+            console.warn(`PDF page ${item.pageNum} render warning:`, e);
+        }
+    }
+}
+
+function adjustGuideZoom(delta) {
+    if (!pdfDocInstance) return;
+    const nextZoom = Math.min(2.2, Math.max(0.6, +(currentPdfZoom + delta).toFixed(2)));
+    if (nextZoom === currentPdfZoom) return;
+    const docEl = document.documentElement;
+    const currentScrollY = window.pageYOffset || docEl.scrollTop || 0;
+    const scrollRatio = docEl.scrollHeight > 0 ? currentScrollY / docEl.scrollHeight : 0;
+    currentPdfZoom = nextZoom;
+    renderAllGuidePdfPages().then(() => {
+        if (scrollRatio > 0) {
+            window.scrollTo({
+                top: document.documentElement.scrollHeight * scrollRatio,
+                behavior: 'auto'
+            });
+        }
+    });
+}
+window.adjustGuideZoom = adjustGuideZoom;
+
+function closeInteractiveGuideReader() {
+    const modal = document.getElementById('interactive-pdf-reader-modal');
+    if (modal) modal.classList.remove('pdf-reader-Modal-open');
+    pdfRenderGeneration++;
+    document.body.style.overflow = '';
+}
+window.closeInteractiveGuideReader = closeInteractiveGuideReader;
+
+// Escape key closes Interactive PDF Reader
+document.addEventListener('keydown', (e) => {
+    const modal = document.getElementById('interactive-pdf-reader-modal');
+    if (!modal || !modal.classList.contains('pdf-reader-Modal-open')) return;
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+
+    if (e.key === 'Escape') {
+        e.preventDefault();
+        closeInteractiveGuideReader();
+    }
+});
+
+function handleGuidesSubscription(sourceContext = 'page') {
+    const isReader = sourceContext === 'reader';
+    const nameInput = document.getElementById(isReader ? 'reader-sub-name' : 'guides-sub-name');
+    const emailInput = document.getElementById(isReader ? 'reader-sub-email' : 'guides-sub-email');
+    if (!nameInput || !emailInput) return;
+
+    const name = nameInput.value.trim();
+    const email = emailInput.value.trim().toLowerCase();
+    if (!name || !email || !email.includes('@')) return;
+
+    const currentGuideTitle = activeGuideRecord && activeGuideRecord.title
+        ? activeGuideRecord.title
+        : (loadedGuidesCatalog[0]?.title || 'The Ultimate Midlands Festive Guide 2026');
+
+    const optinEl = document.getElementById('guides_gform_optin');
+    const contactEl = document.getElementById('guides_gform_contact');
+    const diaryEl = document.getElementById('guides_gform_diary');
+    const nativeForm = document.getElementById('native_guides_form');
+
+    if (optinEl && contactEl && diaryEl && nativeForm) {
+        optinEl.value = "Opted In - Family Guides & BTMC Club";
+        contactEl.value = `${name} (${email})`;
+        diaryEl.value = `[SOURCE: FAMILY_GUIDES] Subscribed for future Midlands Family Guides while viewing: ${currentGuideTitle} (${isReader ? 'Interactive Reader Footer' : 'Family Guides Hub Banner'})`;
+        nativeForm.submit();
+    }
+
+    nameInput.value = '';
+    emailInput.value = '';
+
+    if (isReader) {
+        const subBar = document.getElementById('pdf-reader-sub-bar');
+        if (subBar) subBar.style.display = 'none';
+    }
+
+    showBtmcToast(`Thank you ${name}! You're on the list to receive our next Midlands Family Guide as soon as it drops.`);
+}
+window.handleGuidesSubscription = handleGuidesSubscription;
 
 /* --- 13. Swiper Carousel Auto-Initializer --- */
 function initSwiperGalleries() {
@@ -1604,18 +2366,12 @@ function initSwiperGalleries() {
     }
 }
 
-/* --- 14. Global Gated Toolkit & Community Modal Handlers --- */
+/* --- 14. Disneyland Paris Toolkit & Community Modal Handlers (Ungated) --- */
 let pendingTargetResource = null;
 
 function requestToolkitAccess(resourceType) {
     pendingTargetResource = resourceType;
-    
-    if (localStorage.getItem('btmc_toolkit_unlocked') === 'true') {
-        openToolkitResource(pendingTargetResource);
-    } else {
-        const modal = document.getElementById('download-unlock-modal');
-        if (modal) modal.style.display = 'flex';
-    }
+    openToolkitResource(resourceType);
 }
 
 function closeUnlockModal() {
@@ -1630,13 +2386,13 @@ function processUnlockSubmission() {
     if (!nameInput || !emailInput) return;
 
     const name = nameInput.value.trim();
-    const email = emailInput.value.trim();
+    const email = emailInput.value.trim().toLowerCase();
 
     if (!name || !email) return;
 
     const contactString = `${name} (${email})`;
     const optInStatus = "Opted In - DLP Toolkits & Newsletter";
-    const payloadBody = `Toolkit Unlock Signup from Disneyland Paris page. Target: ${pendingTargetResource || 'General DLP Toolkit'}`;
+    const payloadBody = `[SOURCE: DLP_TOOLKIT] Toolkit Unlock Signup from Disneyland Paris page. Target: ${pendingTargetResource || 'General DLP Toolkit'}`;
 
     const optinEl = document.getElementById('dlp_gform_optin');
     const contactEl = document.getElementById('dlp_gform_contact');
@@ -1679,13 +2435,13 @@ window.closeCommunityModal = closeCommunityModal;
 
 function handleCommunitySubmit() {
     const name = document.getElementById('dlp-user-name').value.trim();
-    const email = document.getElementById('dlp-user-email').value.trim();
+    const email = document.getElementById('dlp-user-email').value.trim().toLowerCase();
     const optIn = document.getElementById('dlp-join-optin').checked;
 
     const contactString = `${name || 'Anonymous'} (${email || 'No email provided'})`;
     const optInStatus = optIn ? "Opted In - Community & News" : "Opted Out";
     const ratingsSummary = JSON.stringify(userCustomRatings);
-    const payloadBody = `Community DLP Ratings Submission. Ratings: ${ratingsSummary}`;
+    const payloadBody = `[SOURCE: DLP_COMMUNITY] Community DLP Ratings Submission. Ratings: ${ratingsSummary}`;
 
     document.getElementById('dlp_gform_optin').value = optInStatus;
     document.getElementById('dlp_gform_contact').value = contactString;
@@ -1724,7 +2480,7 @@ function initBackToTopButton() {
             btn.classList.remove('visible');
         }
 
-        // Check for Disneyland Paris sticky bottom bar
+        // Check for Disneyland Paris sticky bottom bar or On-Page Guide Reader subscribe bar
         const stickyBar = document.getElementById('sticky-rater-bar') || document.querySelector('.sticky-rater-bar');
         if (stickyBar) {
             const barHeight = stickyBar.offsetHeight || 65;
@@ -1732,13 +2488,20 @@ function initBackToTopButton() {
             return;
         }
 
+        const readerSubBar = document.getElementById('pdf-reader-sub-bar');
+        if (readerSubBar && readerSubBar.style.display !== 'none' && readerSubBar.offsetHeight > 0) {
+            const subBarHeight = readerSubBar.offsetHeight;
+            btn.style.setProperty('bottom', `${subBarHeight + 14}px`, 'important');
+            return;
+        }
+
         // Adjust position if cookie banner is actively visible
-        const cookieBanner = document.getElementById('cookie-banner');
+        const cookieBanner = document.getElementById('cookie-banner') || document.getElementById('btmc-cookie-banner');
         if (cookieBanner && cookieBanner.style.display !== 'none' && cookieBanner.offsetHeight > 0) {
             const bannerHeight = cookieBanner.offsetHeight;
             btn.style.bottom = `${bannerHeight + 16}px`;
         } else {
-            btn.style.bottom = '';
+            btn.style.removeProperty('bottom');
         }
     };
 

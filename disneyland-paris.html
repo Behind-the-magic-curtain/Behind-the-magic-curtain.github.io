@@ -1,9 +1,28 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Disneyland Paris Sensory & ADHD Guide | Behind the Magic Curtain</title>
+    <title>Disneyland Paris Sensory, ADHD & Autism Family Guide | Behind the Magic Curtain</title>
+    <meta name="description" content="Interactive Disneyland Paris sensory guide and ride rater for neurodiverse families—covering Priority Cards, ADHD, Autism, PDA, noise levels, and ride thrill scores.">
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+    <link rel="canonical" href="https://behindthemagiccurtain.co.uk/disneyland-paris.html">
+
+    <!-- OpenGraph / Social Meta Tags -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Behind the Magic Curtain">
+    <meta property="og:locale" content="en_GB">
+    <meta property="og:url" content="https://behindthemagiccurtain.co.uk/disneyland-paris.html">
+    <meta property="og:title" content="Disneyland Paris Sensory, ADHD & Autism Family Guide | Behind the Magic Curtain">
+    <meta property="og:description" content="Interactive Disneyland Paris sensory guide and ride rater for neurodiverse families—covering Priority Cards, ADHD, Autism, PDA, noise levels, and ride thrill scores.">
+    <meta property="og:image" content="https://behindthemagiccurtain.co.uk/images/dlp-castle.webp">
+
+    <!-- Twitter Card Meta Tags -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Disneyland Paris Sensory, ADHD & Autism Family Guide | Behind the Magic Curtain">
+    <meta name="twitter:description" content="Interactive Disneyland Paris sensory guide and ride rater for neurodiverse families—covering Priority Cards, ADHD, Autism, PDA, noise levels, and ride thrill scores.">
+    <meta name="twitter:image" content="https://behindthemagiccurtain.co.uk/images/dlp-castle.webp">
+
     <!-- BTMC Favicons -->
  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
@@ -14,17 +33,11 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Poppins:wght@400;600;700&family=Raleway:wght@500;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Poppins:wght@400;500;600;700&family=Raleway:wght@500;700;800&display=swap" rel="stylesheet">
     
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
-    <meta name="description" content="Interactive parent sensory rater, ADHD queue strategies, printable checklists, and sensory guides for every attraction at Disneyland Paris.">
-    <meta property="og:type" content="website">
-    <meta property="og:title" content="Disneyland Paris Sensory & ADHD Guide | Behind the Magic Curtain">
-    <meta property="og:description" content="Rate attractions, customize sensory profiles, and download free printable Disneyland Paris planners.">
-    <meta property="og:image" content="images/dlp-castle.webp">
-    
     <script>
         window.saveRatingsToDevice = window.saveRatingsToDevice || function() {
             try {
@@ -350,6 +363,10 @@
             }
         }
     </style>
+    <script type="application/ld+json">
+    {"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","@id":"https://behindthemagiccurtain.co.uk/disneyland-paris.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://behindthemagiccurtain.co.uk/"},{"@type":"ListItem","position":2,"name":"Disneyland Paris Sensory Guide","item":"https://behindthemagiccurtain.co.uk/disneyland-paris.html"}]},{"@type":"WebPage","@id":"https://behindthemagiccurtain.co.uk/disneyland-paris.html#webpage","url":"https://behindthemagiccurtain.co.uk/disneyland-paris.html","name":"Disneyland Paris Sensory, ADHD & Autism Family Guide","description":"Interactive Disneyland Paris sensory guide and attraction rater for neurodivergent families.","inLanguage":"en-GB","isPartOf":{"@id":"https://behindthemagiccurtain.co.uk/#website"}}]}
+    </script>
+
 </head>
 <body class="page-disneyland-paris">
     <header class="site-header">
@@ -360,11 +377,12 @@
                 <ul>
                     <li><a href="index.html">Home</a></li>
                     <li><a href="whats-on.html">What's On</a></li>
+                    <li><a href="family-guides.html">Family Guides</a></li>
                     <li><a href="theatre-guide.html">Theatre Guide</a></li>
                     <li><a href="tips-for-parents.html">Tips for Parents</a></li>
                     <li><a href="reviews.html">Reviews</a></li>
                     <li><a href="news.html">News</a></li>
-                    <li><a href="disneyland-paris.html" class="active">Disneyland Paris</a></li>
+                    <li><a href="pantomime.html">Panto Guide</a></li>
                 </ul>
             </nav>
         </div>
@@ -388,19 +406,29 @@
                 <div class="dlp-tools-grid">
                     <div class="dlp-tool-card">
                         <i class="fa-solid fa-clipboard-check"></i>
-                        <h3>Rides & Sensory Checklist</h3>
+                        <h3>Rides &amp; Sensory Checklist</h3>
                         <p>Traffic-light sensory guide with minimum heights, thrill ratings, and dark ride indicators.</p>
-                       <button type="button" class="btn btn-secondary" onclick="requestToolkitAccess('checklist')">
-    <i class="fa-solid fa-download"></i> View & Print Checklist
-</button>
+                        <div style="display:flex; flex-direction:column; gap:10px; margin-top:auto;">
+                            <a href="dlp-rides-checklist.html" target="_blank" rel="noopener" class="btn btn-primary" style="justify-content:center; text-decoration:none;">
+                                <i class="fa-solid fa-up-right-from-square"></i> Open Interactive Checklist
+                            </a>
+                            <button type="button" class="btn btn-secondary" style="justify-content:center;" onclick="downloadGuidePdf('guides/Disneyland-Paris-Rides-Sensory-Checklist.pdf', 'Disneyland-Paris-Rides-Sensory-Checklist.pdf', this)">
+                                <i class="fa-solid fa-file-arrow-down"></i> Download Free PDF
+                            </button>
+                        </div>
                     </div>
                     <div class="dlp-tool-card">
                         <i class="fa-solid fa-masks-theater"></i>
-                        <h3>Shows & Parades Planner</h3>
+                        <h3>Shows &amp; Parades Planner</h3>
                         <p>Seasonal performance schedules, live acoustics advisories, and optimal quiet viewing spots.</p>
-                       <button type="button" class="btn btn-secondary" onclick="requestToolkitAccess('shows')">
-    <i class="fa-solid fa-download"></i> View & Print Shows
-</button>
+                        <div style="display:flex; flex-direction:column; gap:10px; margin-top:auto;">
+                            <a href="dlp-shows-guide.html" target="_blank" rel="noopener" class="btn btn-primary" style="justify-content:center; text-decoration:none;">
+                                <i class="fa-solid fa-up-right-from-square"></i> Open Interactive Planner
+                            </a>
+                            <button type="button" class="btn btn-secondary" style="justify-content:center;" onclick="downloadGuidePdf('guides/Disneyland-Paris-Shows-Parades-Planner.pdf', 'Disneyland-Paris-Shows-Parades-Planner.pdf', this)">
+                                <i class="fa-solid fa-file-arrow-down"></i> Download Free PDF
+                            </button>
+                        </div>
                     </div>
                     <div class="dlp-tool-card">
                         <i class="fa-solid fa-sliders"></i>
@@ -493,44 +521,20 @@
     </form>
 
     <footer class="site-footer">
-        <div class="container"></div>
+        <div class="container">
+            <p class="footer-social-tagline">Follow us on social media</p>
+            <div class="footer-social-links">
+                <a href="https://www.facebook.com/share/1GMtoVD5PB/" target="_blank" rel="noopener noreferrer" aria-label="Visit our Facebook page">
+                    <i class="fa-brands fa-facebook" aria-hidden="true"></i>
+                </a>
+                <a href="https://www.instagram.com/behind.the.magic.curtain" target="_blank" rel="noopener noreferrer" aria-label="Visit our Instagram page">
+                    <i class="fa-brands fa-instagram" aria-hidden="true"></i>
+                </a>
+            </div>
+            <p class="footer-copyright">&copy; 2026 Behind the Magic Curtain. All rights reserved.</p>
+        </div>
     </footer>
 
     <script src="script.js"></script>
-<!-- Free Downloadables Unlock Modal -->
-<div id="download-unlock-modal" class="dlp-modal-backdrop" style="display:none; align-items:center; justify-content:center;">
-    <div class="dlp-modal-content">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
-            <h3 style="margin:0; color:var(--color-primary);"><i class="fa-solid fa-wand-magic-sparkles"></i> Unlock Your Free Family Toolkits!</h3>
-            <button type="button" onclick="closeUnlockModal()" style="background:none; border:none; font-size:1.5rem; cursor:pointer; color:#888;">&times;</button>
-        </div>
-        <p style="font-size:0.88rem; color:#555; margin-bottom:20px;">Join our neurodivergent theatre community by following us on social media and joining our newsletter to instantly access and print our exclusive Disneyland Paris planners.</p>
-
-       <!-- Social Follow Step -->
-        <div style="background:#f8fafc; padding:15px; border-radius:8px; margin-bottom:20px; border:1px solid var(--color-border);">
-            <p style="font-weight:600; font-size:0.9rem; margin:0 0 10px 0; color:var(--color-text);">1. Follow Us on Social Media:</p>
-            <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                <a href="https://www.facebook.com/share/19HnVtGmn1/" target="_blank" rel="noopener noreferrer" class="btn" style="background:#1877f2; color:#fff; font-size:0.85rem; padding:8px 12px; text-decoration:none; border-radius:4px;"><i class="fa-brands fa-facebook"></i> Facebook</a>
-                <a href="https://www.instagram.com/behind.the.magic.curtain?igsi=MXVwdjZjeTZsZGZvNQ==" target="_blank" rel="noopener noreferrer" class="btn" style="background:#e4405f; color:#fff; font-size:0.85rem; padding:8px 12px; text-decoration:none; border-radius:4px;"><i class="fa-brands fa-instagram"></i> Instagram</a>
-            </div>
-        </div>
-
-        <!-- Newsletter & Name Signup Form -->
-        <form id="unlock-signup-form" onsubmit="event.preventDefault(); processUnlockSubmission();">
-            <div class="form-group" style="margin-bottom:12px; display:flex; flex-direction:column; gap:6px;">
-                <label style="font-size:0.85rem; font-weight:600; color:#333;">Your Name *</label>
-                <input type="text" id="unlock-name" required placeholder="e.g. Katy Meaney" style="padding:10px 14px; border:1.5px solid var(--color-border); border-radius:8px; outline:none;">
-            </div>
-            <div class="form-group" style="margin-bottom:20px; display:flex; flex-direction:column; gap:6px;">
-                <label style="font-size:0.85rem; font-weight:600; color:#333;">Email Address (for Newsletter) *</label>
-                <input type="email" id="unlock-email" required placeholder="email@example.com" style="padding:10px 14px; border:1.5px solid var(--color-border); border-radius:8px; outline:none;">
-            </div>
-            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;">
-                <i class="fa-solid fa-lock-open"></i> Unlock & View Toolkits Now
-            </button>
-        </form>
-    </div>
-</div>
-    
 </body>
 </html>

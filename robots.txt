@@ -1,8 +1,11 @@
 User-agent: *
 Allow: /
 
-# Block Admin Studio & Private Assets from Search Engine Indexing
+# Block Admin Studio, Utility Pages & Private Data Feeds from Search Engine Indexing
 Disallow: /admin.html
+Disallow: /create-review.html
+Disallow: /unsubscribe.html
+Disallow: /guide-reader.html
 Disallow: /data/
 
 # Sitemap Location

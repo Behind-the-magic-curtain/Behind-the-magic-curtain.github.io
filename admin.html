@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
     <title>Admin Studio | Behind the Magic Curtain</title>
 
     <!-- BTMC Favicons -->
@@ -18,6 +19,12 @@
  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Poppins:wght@400;500;600;700&family=Raleway:wght@500;700;800&display=swap" rel="stylesheet">
  <link rel="stylesheet" href="style.css">
  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+ <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+ <script>
+     if (window.pdfjsLib) {
+         window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+     }
+ </script>
  <style>
         body { 
             background-color: #f4f6f9; 
@@ -1055,6 +1062,7 @@
             <ul class="admin-nav-tabs">
                 <li><button type="button" class="tab-btn active" onclick="switchAdminTab('tab-reviews', this)"><i class="fa-solid fa-star"></i> Reviews</button></li>
                 <li><button type="button" class="tab-btn" onclick="switchAdminTab('tab-whatson', this)"><i class="fa-solid fa-calendar-days"></i> What's On</button></li>
+                <li><button type="button" class="tab-btn" onclick="switchAdminTab('tab-guides', this)"><i class="fa-solid fa-book-open-reader"></i> Family Guides</button></li>
                 <li><button type="button" class="tab-btn" onclick="switchAdminTab('tab-theatres', this)"><i class="fa-solid fa-landmark"></i> Theatre Guide</button></li>
                 <li><button type="button" class="tab-btn" onclick="switchAdminTab('tab-news', this)"><i class="fa-solid fa-newspaper"></i> News Stories</button></li>
                 <li><button type="button" class="tab-btn" onclick="switchAdminTab('tab-disneyland', this)"><i class="fa-solid fa-wand-magic-sparkles"></i> Disneyland Paris</button></li>
@@ -1611,6 +1619,136 @@
                     </div>
                 </section>
 
+                <!-- Tab: Family Guides Publisher, Auto-SEO/GEO Indexer & Subscriber Workflow -->
+                <section id="tab-guides" class="tab-content" style="display:none;">
+                    <div class="admin-card">
+                        <h2><i class="fa-solid fa-book-open-reader" style="color:var(--color-primary); margin-right:8px;"></i> Family Guides Publisher &amp; Automated SEO/GEO Indexer</h2>
+                        <p style="color:var(--color-text-light); font-size:0.9rem; margin-top:-12px; margin-bottom:20px;">
+                            Upload any seasonal or event PDF guide. Admin Studio automatically renders Page 1 into a crisp <code>.webp</code> cover image (or accepts a custom cover image) and extracts every page's text and embedded UTM links for 100% Google &amp; AI search indexing.
+                        </p>
+                        <form id="form-guide" onsubmit="event.preventDefault(); handleGuideSubmit();">
+                            <input type="hidden" id="guide-edit-id">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label for="guide-title">Guide Title *</label>
+                                    <input type="text" id="guide-title" required placeholder="e.g. The Ultimate Midlands Festive Guide 2026" oninput="syncGuidePaths()">
+                                </div>
+                                <div class="form-group">
+                                    <label for="guide-season">Edition / Season Tag *</label>
+                                    <input type="text" id="guide-season" required placeholder="e.g. Festive 2026 Edition, Spring Half-Term 2027">
+                                </div>
+                                <div class="form-group full">
+                                    <label for="guide-subtitle">Catchy Subtitle *</label>
+                                    <input type="text" id="guide-subtitle" required placeholder="e.g. Pantomimes, Accessible Performances, Light Trails, Free Family Fun & All-Weather Adventures">
+                                </div>
+                                <div class="form-group">
+                                    <label for="guide-region">Target Region *</label>
+                                    <input type="text" id="guide-region" value="West Midlands & Surrounding Counties" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="guide-page-count">Page Count (Auto-detected from PDF)</label>
+                                    <input type="number" id="guide-page-count" min="1" value="16">
+                                </div>
+                                <div class="form-group full">
+                                    <label for="guide-standfirst">Card Standfirst Summary *</label>
+                                    <textarea id="guide-standfirst" rows="3" required placeholder="Brief editorial overview displayed on the Family Guides showcase card and in email newsletters..."></textarea>
+                                </div>
+                                <div class="form-group full">
+                                    <label for="guide-highlights">What's Inside Bullet Highlights (One bullet point per line)</label>
+                                    <textarea id="guide-highlights" rows="4" placeholder="2026–27 Pantomime & Festive Theatre Guide with Relaxed, BSL, Captioned & Audio Described dates&#10;6 Blockbuster Festive Family Days Out..."></textarea>
+                                </div>
+
+                                <!-- PDF File Dropzone & Auto-Extractor -->
+                                <div class="form-group">
+                                    <label>1. Upload PDF Document (Auto-Extracts Cover, Full Text &amp; UTM Links)</label>
+                                    <div class="drop-zone" onclick="document.getElementById('guide-pdf-file-input').click()" style="padding:18px;">
+                                        <i class="fa-solid fa-file-pdf" style="font-size:2rem; color:var(--color-primary);"></i>
+                                        <p style="margin:8px 0 2px 0; font-weight:700; font-size:0.9rem;">Select or Drop PDF Guide</p>
+                                        <span style="font-size:0.78rem; color:#64748b;">Preserves all clickable UTM links &amp; auto-generates Page 1 cover</span>
+                                    </div>
+                                    <input type="file" id="guide-pdf-file-input" accept=".pdf,application/pdf" style="display:none;" onchange="handleGuidePdfSelection(this.files)">
+                                    <div style="margin-top:8px;">
+                                        <label for="guide-pdf-path" style="font-size:0.78rem; color:#64748b;">Repo PDF Path:</label>
+                                        <input type="text" id="guide-pdf-path" placeholder="guides/The-Ultimate-Midlands-Festive-Guide-2026.pdf" required style="font-size:0.84rem; padding:7px 10px;">
+                                    </div>
+                                    <div id="guide-pdf-status" style="margin-top:6px; font-size:0.8rem; color:#00838f; font-weight:600;"></div>
+                                </div>
+
+                                <!-- Cover Image Dropzone (Auto-filled from PDF Page 1 or Custom Override) -->
+                                <div class="form-group">
+                                    <label>2. Cover Image (Auto-Rendered from Page 1 or Upload Custom Cover)</label>
+                                    <div class="drop-zone" onclick="document.getElementById('guide-cover-file-input').click()" style="padding:18px;">
+                                        <i class="fa-solid fa-image" style="font-size:2rem; color:#00838f;"></i>
+                                        <p style="margin:8px 0 2px 0; font-weight:700; font-size:0.9rem;">Upload Custom Cover Image (Optional)</p>
+                                        <span style="font-size:0.78rem; color:#64748b;">Automatically converted to high-res A4 portrait <code>.webp</code></span>
+                                    </div>
+                                    <input type="file" id="guide-cover-file-input" accept="image/*" style="display:none;" onchange="handleGuideCoverSelection(this.files)">
+                                    <div style="margin-top:8px;">
+                                        <label for="guide-cover-filename" style="font-size:0.78rem; color:#64748b;">Cover Image Filename (in <code>images/</code>):</label>
+                                        <input type="text" id="guide-cover-filename" placeholder="festive-guide-2026-cover.webp" required style="font-size:0.84rem; padding:7px 10px;">
+                                    </div>
+                                    <div id="guide-cover-preview-box" style="margin-top:8px;"></div>
+                                </div>
+
+                                <!-- Hidden Background Storage for Auto-Extracted SEO/GEO Text & UTM Links -->
+                                <input type="hidden" id="guide-extracted-text" value="">
+                                <input type="hidden" id="guide-extracted-links-json" value="[]">
+                            </div>
+
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:20px; flex-wrap:wrap; gap:12px;">
+                                <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                                    <input type="checkbox" id="guide-published" checked onchange="handlePublishCheckboxToggle('guide', this.checked)">
+                                    <strong id="guide-published-label">Publish live immediately</strong>
+                                </label>
+                                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                                    <button type="button" id="guide-draft-btn" class="btn-draft" onclick="saveGuideAsDraft()"><i class="fa-solid fa-file-pen"></i> Save as Draft</button>
+                                    <button type="submit" id="guide-submit-btn" class="btn btn-primary"><i class="fa-solid fa-cloud-arrow-up"></i> Publish Family Guide</button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="admin-card">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:10px;">
+                            <div>
+                                <h2 style="margin:0; border:none; padding:0;">Manage Family Guides (Drag ☰ to Reorder)</h2>
+                                <p style="margin:4px 0 0 0; font-size:0.84rem; color:var(--color-text-light);">
+                                    Rank #1 automatically displays as the large <strong>Featured Issue Spotlight Card</strong> on <code>family-guides.html</code>. Additional published guides display in the 2-Column Archive Shelf below.
+                                </p>
+                            </div>
+                        </div>
+                        <div class="crud-table-wrap">
+                            <div id="manage-guides-table-container"></div>
+                        </div>
+                    </div>
+
+                    <!-- Consolidated Google Sheet & Apps Script Automation Helper (V3.7) -->
+                    <div class="admin-card" style="background:#f8fafc; border-color:#cbd5e1;">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px;">
+                            <div style="max-width:740px;">
+                                <h2 style="margin:0 0 6px 0; border:none; padding:0; font-size:1.3rem; color:#0f172a;">
+                                    <i class="fa-solid fa-table-list" style="color:#00838f; margin-right:6px;"></i> BTMC Internal Comms &amp; Automation Engine V3.7 (Google Sheets)
+                                </h2>
+                                <p style="margin:0; font-size:0.88rem; color:#475569; line-height:1.55;">
+                                    Built directly on your existing V3.6 Master Database script. Preserves all 4 live tabs (<code>Form_responses</code>, <code>Mailing_List</code>, <code>Raw_DLP_Ratings</code>, and <code>Community_Aggregates</code> formulas), automated HTML Welcome &amp; Farewell emails, instant DLP rating alerts, and multi-tab GDPR purges — while adding <strong>Family Guides</strong> subscriber tracking (<code>[SOURCE: FAMILY_GUIDES]</code>), email deduplication in <code>Mailing_List</code>, and anonymous rating preservation on email-only unsubscribes.
+                                </p>
+                            </div>
+                            <button type="button" class="btn btn-secondary" onclick="copyConsolidatedAppsScript()" style="white-space:nowrap; padding:10px 18px; font-size:0.86rem;">
+                                <i class="fa-regular fa-copy"></i> Copy V3.7 Apps Script
+                            </button>
+                        </div>
+                        <details style="margin-top:14px; background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px;">
+                            <summary style="cursor:pointer; font-weight:600; font-size:0.85rem; color:#334155;">View V3.7 Apps Script Code &amp; Trigger Verification</summary>
+                            <ol style="font-size:0.83rem; color:#475569; line-height:1.6; margin:10px 0 12px 0; padding-left:20px;">
+                                <li>Open your <strong>BTMC Master Database</strong> Google Sheet and click <strong>Extensions &rarr; Apps Script</strong>.</li>
+                                <li>Replace your V3.6 script with the V3.7 code below and click <strong>Save</strong> (your existing <code>onFormSubmit</code> and weekly <code>sendWeeklySummary</code> triggers continue to work automatically with zero changes needed).</li>
+                                <li>All submissions from the <strong>Disneyland Paris Rater</strong>, <strong>Family Guides</strong>, <strong>Website Footer Club</strong>, and <strong>Unsubscribe / GDPR Center</strong> will flow seamlessly into <code>Form_responses</code>, <code>Mailing_List</code>, and <code>Raw_DLP_Ratings</code>.</li>
+                            </ol>
+                            <textarea id="consolidated-apps-script-code" readonly style="width:100%; height:240px; background:#0f172a; color:#38bdf8; font-family:monospace; font-size:0.78rem; padding:12px; border-radius:6px; border:1px solid #334155;"></textarea>
+                        </details>
+                    </div>
+                </section>
+
                 <!-- Tab: Newsletter Studio & Email Compiler -->
                 <section id="tab-newsletter" class="tab-content" style="display:none;">
                     <div class="admin-card" style="margin-bottom: 20px;">
@@ -1741,6 +1879,9 @@
                                     <button type="button" class="nl-tab-item" id="nl-tab-btn-whatson" onclick="switchNlPickerTab('whatson', this)">
                                         <i class="fa-solid fa-calendar-days"></i> What's On <span class="nl-badge-count" id="badge-count-whatson">0</span>
                                     </button>
+                                    <button type="button" class="nl-tab-item" id="nl-tab-btn-guides" onclick="switchNlPickerTab('guides', this)">
+                                        <i class="fa-solid fa-book-open-reader"></i> Family Guides <span class="nl-badge-count" id="badge-count-guides">0</span>
+                                    </button>
                                     <button type="button" class="nl-tab-item" id="nl-tab-btn-theatres" onclick="switchNlPickerTab('theatres', this)">
                                         <i class="fa-solid fa-landmark"></i> Theatres <span class="nl-badge-count" id="badge-count-theatres">0</span>
                                     </button>
@@ -1762,6 +1903,12 @@
                                 <div id="nl-pane-whatson" class="nl-component-pane">
                                     <input type="text" id="nl-search-whatson" class="nl-search-input" placeholder="Search shows by title, venue, or dates..." oninput="filterPicker('whatson', this.value)">
                                     <div id="nl-whatson-list" class="nl-item-list"></div>
+                                </div>
+
+                                <!-- Tab Pane 2B: Family Guides -->
+                                <div id="nl-pane-guides" class="nl-component-pane">
+                                    <input type="text" id="nl-search-guides" class="nl-search-input" placeholder="Search family guides by title, season, or region..." oninput="filterPicker('guides', this.value)">
+                                    <div id="nl-guides-list" class="nl-item-list"></div>
                                 </div>
 
                                 <!-- Tab Pane 3: Theatre Guide -->

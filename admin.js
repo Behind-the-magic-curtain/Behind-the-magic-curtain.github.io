@@ -9,8 +9,11 @@ let reviewImages = [];
 let theatreImages = [];
 let whatsonImages = [];
 let newsImages = [];
+let guidePdfQueue = null; // { name, path, base64 }
+let guideCoverQueue = null; // { name, base64, preview }
+let guidePagesQueue = []; // [{ page, base64, width, height, text, links }]
 let editMode = false;
-let currentCache = { reviews: [], whatson: [], theatres: [], news: [], disneyland: [], nav: [] };
+let currentCache = { reviews: [], whatson: [], guides: [], theatres: [], news: [], disneyland: [], nav: [] };
 window.currentCache = currentCache;
 let draggedRowIndex = null;
 let toastTimeout = null;
@@ -75,6 +78,7 @@ document.addEventListener('DOMContentLoaded', () => {
         loadManagementDashboard();
     }
     setupDropZones();
+    populateConsolidatedAppsScript();
 });
 
 function setupDropZones() {
@@ -222,22 +226,34 @@ function cleanEditorBlockElement(blockEl) {
 
 function sanitizeEditorHtml(html) {
     if (!html || typeof html !== 'string') return '';
-    
+
+    // 0. Strip MS Word XML/conditional comments, StartFragment/EndFragment comments, and <o:p> tags
+    let cleaned = html
+        .replace(/<!--\[if[\s\S]*?<!\[endif\]-->/gi, '')
+        .replace(/<!--StartFragment-->/gi, '')
+        .replace(/<!--EndFragment-->/gi, '')
+        .replace(/<\/?o:p[^>]*>/gi, '')
+        .replace(/<\/?w:[^>]*>/gi, '')
+        .replace(/<\/?m:[^>]*>/gi, '')
+        .replace(/<\/?v:[^>]*>/gi, '');
+
     const div = document.createElement('div');
-    div.innerHTML = html.trim();
+    div.innerHTML = cleaned.trim();
 
     // 1. Remove scraping/framework junk elements
     const junkSelectors = [
         'sources-carousel-inline',
         'source-inline-chip',
         'source-footnote',
-        'sup.superscript'
+        'sup.superscript',
+        'xml',
+        'style'
     ];
     junkSelectors.forEach(sel => {
         div.querySelectorAll(sel).forEach(el => el.remove());
     });
 
-    // 2. Remove Google/Angular attributes and junk styles
+    // 2. Remove Google/Angular/Word attributes and junk styles
     const allElements = div.querySelectorAll('*');
     allElements.forEach(el => {
         const attrsToRemove = [];
@@ -249,6 +265,7 @@ function sanitizeEditorHtml(html) {
                 attrName.startsWith('ng-') ||
                 attrName.startsWith('_ng') ||
                 attrName === 'ng-version' ||
+                attrName === 'dir' ||
                 (attrName === 'id' && el.id.startsWith('p-rc_'))
             ) {
                 attrsToRemove.push(attrName);
@@ -256,13 +273,31 @@ function sanitizeEditorHtml(html) {
         }
         attrsToRemove.forEach(a => el.removeAttribute(a));
 
+        if (el.hasAttribute('class')) {
+            const cleanClasses = Array.from(el.classList).filter(cls =>
+                cls !== 'MsoNormal' &&
+                !cls.startsWith('Mso') &&
+                !cls.startsWith('citation-') &&
+                !cls.includes('apple-converted-space')
+            );
+            if (cleanClasses.length > 0) {
+                el.className = cleanClasses.join(' ');
+            } else {
+                el.removeAttribute('class');
+            }
+        }
+
         // Clean font overrides from style attribute
         if (el.hasAttribute('style')) {
             el.style.removeProperty('font-family');
             el.style.removeProperty('font-size');
             el.style.removeProperty('line-height');
-            if (el.tagName === 'H2' || el.tagName === 'H3' || el.tagName === 'P' || el.tagName === 'LI') {
+            el.style.removeProperty('direction');
+            if (el.tagName === 'H2' || el.tagName === 'H3' || el.tagName === 'P' || el.tagName === 'LI' || el.tagName === 'DIV') {
                 el.style.removeProperty('color');
+                el.style.removeProperty('margin');
+                el.style.removeProperty('margin-top');
+                el.style.removeProperty('margin-bottom');
             }
             if (!el.getAttribute('style') || el.getAttribute('style').trim() === '') {
                 el.removeAttribute('style');
@@ -1641,7 +1676,8 @@ function enterEditDisneyland(id) {
     document.getElementById('edit-banner').style.display = 'flex';
     document.getElementById('edit-item-title').textContent = `DLP Attraction: ${item.name}`;
 
-    switchAdminTab('tab-disneyland', document.querySelectorAll('.admin-nav-tabs button')[4]);
+    const dlpTabBtn = Array.from(document.querySelectorAll('.admin-nav-tabs button')).find(b => b.getAttribute('onclick')?.includes('tab-disneyland'));
+    switchAdminTab('tab-disneyland', dlpTabBtn);
     document.getElementById('dlp-edit-id').value = item.id;
     document.getElementById('dlp-name').value = item.name || '';
     document.getElementById('dlp-park').value = item.park || 'Disneyland Park';
@@ -1658,6 +1694,57 @@ function enterEditDisneyland(id) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+function enterEditGuide(id) {
+    const item = (currentCache.guides || []).find(g => g.id === id);
+    if (!item) return;
+
+    editMode = true;
+    document.getElementById('edit-banner').style.display = 'flex';
+    document.getElementById('edit-item-title').textContent = `Family Guide: ${item.title}`;
+
+    const guidesTabBtn = Array.from(document.querySelectorAll('.admin-nav-tabs button')).find(b => b.getAttribute('onclick')?.includes('tab-guides'));
+    switchAdminTab('tab-guides', guidesTabBtn);
+
+    document.getElementById('guide-edit-id').value = item.id;
+    document.getElementById('guide-title').value = item.title || '';
+    document.getElementById('guide-season').value = item.season || '';
+    document.getElementById('guide-subtitle').value = item.subtitle || '';
+    document.getElementById('guide-region').value = item.region || 'West Midlands & Surrounding Counties';
+    document.getElementById('guide-page-count').value = item.pageCount || 16;
+    document.getElementById('guide-standfirst').value = item.standfirst || '';
+    document.getElementById('guide-highlights').value = Array.isArray(item.highlights) ? item.highlights.join('\n') : '';
+    document.getElementById('guide-pdf-path').value = item.pdfFile || '';
+    document.getElementById('guide-cover-filename').value = item.coverImage || '';
+    document.getElementById('guide-extracted-text').value = item.extractedText || '';
+    const linksArr = Array.isArray(item.extractedLinks) ? item.extractedLinks : [];
+    document.getElementById('guide-extracted-links-json').value = JSON.stringify(linksArr);
+
+    const badge = document.getElementById('guide-links-count-badge');
+    if (badge) badge.textContent = `${linksArr.length} Embedded Links Indexed`;
+
+    const isDraft = item.status === 'draft';
+    const pubCb = document.getElementById('guide-published');
+    if (pubCb) pubCb.checked = !isDraft;
+
+    const submitBtn = document.getElementById('guide-submit-btn');
+    if (submitBtn) {
+        submitBtn.innerHTML = isDraft
+            ? '<i class="fa-solid fa-cloud-arrow-up"></i> Publish Guide Live'
+            : '<i class="fa-solid fa-floppy-disk"></i> Overwrite Family Guide';
+    }
+
+    guidePdfQueue = null;
+    guidePagesQueue = [];
+    guideCoverQueue = item.coverImage ? { name: item.coverImage, base64: null, preview: `images/${item.coverImage}` } : null;
+    renderGuideCoverPreview();
+
+    const pdfStatus = document.getElementById('guide-pdf-status');
+    if (pdfStatus) pdfStatus.innerHTML = `<i class="fa-solid fa-circle-check"></i> Current PDF: <code>${item.pdfFile}</code>`;
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+window.enterEditGuide = enterEditGuide;
+
 function cancelEditMode() {
     editMode = false;
     document.getElementById('edit-banner').style.display = 'none';
@@ -1668,6 +1755,8 @@ function cancelEditMode() {
     document.getElementById('th-edit-id').value = '';
     document.getElementById('news-edit-id').value = '';
     document.getElementById('dlp-edit-id').value = '';
+    const guideEditId = document.getElementById('guide-edit-id');
+    if (guideEditId) guideEditId.value = '';
 
     document.getElementById('rev-submit-btn').innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Save & Publish Live';
     const revDraftBtn = document.getElementById('rev-draft-btn');
@@ -1684,6 +1773,13 @@ function cancelEditMode() {
     const newsPubCb = document.getElementById('news-published');
     if (newsPubCb) newsPubCb.checked = true;
 
+    const guideSubmitBtn = document.getElementById('guide-submit-btn');
+    if (guideSubmitBtn) guideSubmitBtn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Publish Family Guide';
+    const guideDraftBtn = document.getElementById('guide-draft-btn');
+    if (guideDraftBtn) guideDraftBtn.innerHTML = '<i class="fa-solid fa-file-pen"></i> Save as Draft';
+    const guidePubCb = document.getElementById('guide-published');
+    if (guidePubCb) guidePubCb.checked = true;
+
     document.getElementById('dlp-submit-btn').innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Save Disneyland Baseline';
 
     document.getElementById('wysiwyg-content').innerHTML = '';
@@ -1698,10 +1794,19 @@ function cancelEditMode() {
     theatreImages = [];
     whatsonImages = [];
     newsImages = [];
+    guidePdfQueue = null;
+    guideCoverQueue = null;
+    guidePagesQueue = [];
     renderImagePreviews('review');
     renderImagePreviews('theatre');
     renderImagePreviews('whatson');
     renderImagePreviews('news');
+    renderGuideCoverPreview();
+
+    const pdfStatus = document.getElementById('guide-pdf-status');
+    if (pdfStatus) pdfStatus.innerHTML = '';
+    const linksBadge = document.getElementById('guide-links-count-badge');
+    if (linksBadge) linksBadge.textContent = '0 Embedded Links Indexed';
 
     // Reset What's On specific tags
     ['wo-tag-relaxed', 'wo-tag-bsl', 'wo-tag-captioned', 'wo-tag-audio', 'wo-is-touring'].forEach(id => {
@@ -1733,6 +1838,19 @@ function handlePublishCheckboxToggle(type, isChecked) {
         } else {
             submitBtn.innerHTML = '<i class="fa-solid fa-file-pen"></i> Save as Draft';
             if (draftBtn) draftBtn.innerHTML = '<i class="fa-solid fa-file-pen"></i> Save as Draft';
+        }
+    } else if (type === 'guide') {
+        const submitBtn = document.getElementById('guide-submit-btn');
+        const draftBtn = document.getElementById('guide-draft-btn');
+        const isEditing = !!document.getElementById('guide-edit-id')?.value;
+        if (submitBtn) {
+            if (isChecked) {
+                submitBtn.innerHTML = isEditing ? '<i class="fa-solid fa-floppy-disk"></i> Overwrite Family Guide' : '<i class="fa-solid fa-cloud-arrow-up"></i> Publish Family Guide';
+                if (draftBtn) draftBtn.innerHTML = '<i class="fa-solid fa-file-pen"></i> Save as Draft';
+            } else {
+                submitBtn.innerHTML = '<i class="fa-solid fa-file-pen"></i> Save as Draft';
+                if (draftBtn) draftBtn.innerHTML = '<i class="fa-solid fa-file-pen"></i> Save as Draft';
+            }
         }
     }
 }
@@ -1852,7 +1970,9 @@ async function handleReviewSubmit(forceDraft = false) {
         const pageHtml = buildFullReviewPageHtml(reviewEntry);
         await commitGitHubFile(creds.owner, creds.repo, creds.token, slug, btoa(unescape(encodeURIComponent(pageHtml))), `Publish review page: ${title}`);
 
-        showToast(isPublished ? `🎉 Successfully published "${title}" live!` : `💾 Saved draft for "${title}"! (Hidden from live site)`, 'status-success');
+        await syncRepositorySitemap(creds, { reviews: updatedReviews });
+
+        showToast(isPublished ? `🎉 Successfully published "${title}" live & updated sitemap.xml!` : `💾 Saved draft for "${title}"! (Hidden from live site & sitemap)`, 'status-success');
         cancelEditMode();
         loadManagementDashboard();
     } catch (err) {
@@ -1947,7 +2067,9 @@ async function handleNewsSubmit(forceDraft = false) {
         const pageHtml = buildFullNewsPageHtml(entry);
         await commitGitHubFile(creds.owner, creds.repo, creds.token, slug, btoa(unescape(encodeURIComponent(pageHtml))), `Publish news page: ${title}`);
 
-        showToast(isPublished ? `🎉 News story published live!` : `💾 Saved news story as draft! (Hidden from live site)`, 'status-success');
+        await syncRepositorySitemap(creds, { news: updated });
+
+        showToast(isPublished ? `🎉 News story published live & sitemap.xml updated!` : `💾 Saved news story as draft! (Hidden from live site & sitemap)`, 'status-success');
         cancelEditMode();
         loadManagementDashboard();
     } catch (err) {
@@ -2177,11 +2299,912 @@ async function handleDisneylandSubmit() {
     }
 }
 
+/* --- 5B. Family Guides Publisher & Automated PDF.js Cover / SEO Extractor --- */
+function syncGuidePaths() {
+    if (editMode) return;
+    const title = (document.getElementById('guide-title')?.value || '').trim();
+    if (!title) return;
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    const pdfInput = document.getElementById('guide-pdf-path');
+    const coverInput = document.getElementById('guide-cover-filename');
+    if (pdfInput && !guidePdfQueue) {
+        pdfInput.value = `guides/${slug}.pdf`;
+    }
+    if (coverInput && !guideCoverQueue) {
+        coverInput.value = `${slug}-cover.webp`;
+    }
+}
+window.syncGuidePaths = syncGuidePaths;
+
+function renderGuideCoverPreview() {
+    const box = document.getElementById('guide-cover-preview-box');
+    if (!box) return;
+    if (!guideCoverQueue || !guideCoverQueue.preview) {
+        box.innerHTML = '';
+        return;
+    }
+    box.innerHTML = `
+        <div class="img-item">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <img src="${guideCoverQueue.preview}" alt="Guide Cover Preview" style="width:48px; height:68px; object-fit:cover; border-radius:4px; border:1px solid #cbd5e1;">
+                <div>
+                    <strong style="font-size:0.84rem; display:block;">${guideCoverQueue.name}</strong>
+                    <span class="img-queue-badge badge-main-img">A4 WebP Cover Ready</span>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+async function handleGuideCoverSelection(files) {
+    if (!files || files.length === 0) return;
+    const file = files[0];
+    const titleVal = (document.getElementById('guide-title')?.value || file.name.replace(/\.[^.]+$/, '')).trim();
+    const slug = titleVal.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'family-guide';
+    const fileName = `${slug}-cover.webp`;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const MAX_WIDTH = 1200;
+            let width = img.width;
+            let height = img.height;
+            if (width > MAX_WIDTH) {
+                height *= MAX_WIDTH / width;
+                width = MAX_WIDTH;
+            }
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/webp', 0.88);
+            const base64 = dataUrl.split(',')[1];
+            guideCoverQueue = { name: fileName, base64, preview: dataUrl };
+            const coverInput = document.getElementById('guide-cover-filename');
+            if (coverInput) coverInput.value = fileName;
+            renderGuideCoverPreview();
+            showToast('🖼️ Custom cover converted to WebP!', 'status-success');
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+window.handleGuideCoverSelection = handleGuideCoverSelection;
+
+async function handleGuidePdfSelection(files) {
+    if (!files || files.length === 0) return;
+    const file = files[0];
+    const statusEl = document.getElementById('guide-pdf-status');
+    if (statusEl) statusEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Reading PDF, rendering WebP magazine pages &amp; extracting SEO text/clickable links...`;
+
+    const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-');
+    const pdfPath = `guides/${cleanName}`;
+    const pdfPathInput = document.getElementById('guide-pdf-path');
+    if (pdfPathInput) pdfPathInput.value = pdfPath;
+
+    // Read base64 for GitHub commit
+    const base64 = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve((r.result || '').toString().split(',')[1]);
+        r.onerror = reject;
+        r.readAsDataURL(file);
+    });
+
+    guidePdfQueue = { name: cleanName, path: pdfPath, base64 };
+    guidePagesQueue = [];
+
+    // Use PDF.js to auto-render all pages to WebP (.webp) + Page 1 cover and extract all text + percentage link hotspots
+    if (window.pdfjsLib) {
+        try {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdfDoc = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            const numPages = pdfDoc.numPages;
+
+            const pageCountInput = document.getElementById('guide-page-count');
+            if (pageCountInput) pageCountInput.value = numPages;
+
+            const allPageTexts = [];
+            const extractedLinks = [];
+            const seenUrls = new Set();
+            const renderedPages = [];
+
+            for (let p = 1; p <= numPages; p++) {
+                if (statusEl) {
+                    statusEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Converting PDF page ${p} of ${numPages} into instant-loading WebP...`;
+                }
+                const page = await pdfDoc.getPage(p);
+                const baseVp = page.getViewport({ scale: 1.0 });
+                const targetScale = 1720 / baseVp.width;
+                const vp = page.getViewport({ scale: targetScale });
+                const canvas = document.createElement('canvas');
+                canvas.width = 1720;
+                canvas.height = Math.round(vp.height);
+                const ctx = canvas.getContext('2d');
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                await page.render({ canvasContext: ctx, viewport: vp }).promise;
+
+                // If Page 1, also populate cover image queue (unless custom cover already queued)
+                if (p === 1) {
+                    const coverDataUrl = canvas.toDataURL('image/webp', 0.92);
+                    const coverBase64 = coverDataUrl.split(',')[1];
+                    const coverSlug = cleanName.replace(/\.pdf$/i, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                    const coverFileName = `${coverSlug}-cover.webp`;
+                    guideCoverQueue = { name: coverFileName, base64: coverBase64, preview: coverDataUrl };
+                    const coverInput = document.getElementById('guide-cover-filename');
+                    if (coverInput) coverInput.value = coverFileName;
+                    renderGuideCoverPreview();
+                }
+
+                const pageDataUrl = canvas.toDataURL('image/webp', 0.92);
+                const pageBase64 = pageDataUrl.split(',')[1];
+
+                const textContent = await page.getTextContent();
+                const pageText = textContent.items.map(item => item.str).join(' ').replace(/\s+/g, ' ').trim();
+                if (pageText) {
+                    allPageTexts.push(`[Page ${p}] ${pageText}`);
+                }
+
+                const annotations = await page.getAnnotations();
+                const pageHotspots = [];
+                annotations.forEach(annot => {
+                    const url = annot.url || annot.unsafeUrl;
+                    if (annot.subtype === 'Link' && url && Array.isArray(annot.rect) && annot.rect.length === 4) {
+                        let label = url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
+                        try {
+                            const u = new URL(url);
+                            const utmContent = u.searchParams.get('utm_content') || u.searchParams.get('utm_campaign');
+                            if (utmContent) {
+                                label = `${u.hostname.replace(/^www\./, '')} (${utmContent.replace(/_/g, ' ')})`;
+                            }
+                        } catch (e) {}
+
+                        const rect = vp.convertToViewportRectangle(annot.rect);
+                        const x1 = Math.min(rect[0], rect[2]);
+                        const y1 = Math.min(rect[1], rect[3]);
+                        const x2 = Math.max(rect[0], rect[2]);
+                        const y2 = Math.max(rect[1], rect[3]);
+
+                        const leftPct = Math.max(0, Math.min(100, (x1 / vp.width) * 100));
+                        const topPct = Math.max(0, Math.min(100, (y1 / vp.height) * 100));
+                        const widthPct = Math.max(0.5, Math.min(100 - leftPct, ((x2 - x1) / vp.width) * 100));
+                        const heightPct = Math.max(0.5, Math.min(100 - topPct, ((y2 - y1) / vp.height) * 100));
+
+                        pageHotspots.push({
+                            url,
+                            label,
+                            leftPct: Number(leftPct.toFixed(3)),
+                            topPct: Number(topPct.toFixed(3)),
+                            widthPct: Number(widthPct.toFixed(3)),
+                            heightPct: Number(heightPct.toFixed(3))
+                        });
+
+                        if (!seenUrls.has(url)) {
+                            seenUrls.add(url);
+                            extractedLinks.push({ page: p, label, url });
+                        }
+                    }
+                });
+
+                renderedPages.push({
+                    page: p,
+                    base64: pageBase64,
+                    width: Math.round(baseVp.width),
+                    height: Math.round(baseVp.height),
+                    text: pageText,
+                    links: pageHotspots
+                });
+            }
+
+            guidePagesQueue = renderedPages;
+
+            const textArea = document.getElementById('guide-extracted-text');
+            if (textArea) textArea.value = allPageTexts.join('\n\n');
+
+            const linksInput = document.getElementById('guide-extracted-links-json');
+            if (linksInput) linksInput.value = JSON.stringify(extractedLinks);
+
+            const badge = document.getElementById('guide-links-count-badge');
+            if (badge) badge.textContent = `${extractedLinks.length} Embedded Links Indexed`;
+
+            if (statusEl) {
+                statusEl.innerHTML = `<i class="fa-solid fa-circle-check"></i> Pre-rendered ${numPages} WebP magazine pages, cover art &amp; ${extractedLinks.length} clickable link hotspots!`;
+            }
+            showToast(`✅ Converted ${numPages} pages to WebP & extracted ${extractedLinks.length} links!`, 'status-success');
+        } catch (err) {
+            console.warn('PDF.js auto-extraction warning:', err);
+            if (statusEl) statusEl.innerHTML = `<i class="fa-solid fa-circle-check"></i> PDF queued (${cleanName}). Ready to upload.`;
+        }
+    }
+}
+window.handleGuidePdfSelection = handleGuidePdfSelection;
+
+async function saveGuideAsDraft() {
+    const pubCb = document.getElementById('guide-published');
+    if (pubCb) pubCb.checked = false;
+    handlePublishCheckboxToggle('guide', false);
+    const title = (document.getElementById('guide-title')?.value || '').trim();
+    if (!title) {
+        showToast('⚠️ Please enter a Guide Title before saving as draft.', 'status-error');
+        document.getElementById('guide-title')?.focus();
+        return;
+    }
+    await handleGuideSubmit(true);
+}
+window.saveGuideAsDraft = saveGuideAsDraft;
+
+async function handleGuideSubmit(forceDraft = false) {
+    const creds = getCredentials();
+    if (!creds) return;
+
+    const editId = document.getElementById('guide-edit-id').value;
+    const title = document.getElementById('guide-title').value.trim();
+    const subtitle = document.getElementById('guide-subtitle').value.trim();
+    const season = document.getElementById('guide-season').value.trim() || 'Seasonal Edition';
+    const region = document.getElementById('guide-region').value.trim() || 'West Midlands';
+    let pageCount = parseInt(document.getElementById('guide-page-count').value, 10) || 16;
+    const standfirst = document.getElementById('guide-standfirst').value.trim();
+    const highlightsRaw = document.getElementById('guide-highlights').value.trim();
+    const highlights = highlightsRaw ? highlightsRaw.split('\n').map(s => s.trim()).filter(Boolean) : [];
+    const pdfFile = document.getElementById('guide-pdf-path').value.trim();
+    const coverImage = document.getElementById('guide-cover-filename').value.trim();
+    const extractedText = document.getElementById('guide-extracted-text').value.trim();
+    let extractedLinks = [];
+    try {
+        extractedLinks = JSON.parse(document.getElementById('guide-extracted-links-json').value || '[]');
+    } catch (e) {
+        extractedLinks = [];
+    }
+
+    const isPublished = forceDraft ? false : document.getElementById('guide-published').checked;
+    const nowIso = new Date().toISOString();
+    const todayIso = nowIso.split('T')[0];
+
+    showToast(isPublished ? '⏳ Publishing Family Guide, WebP pages & standalone HTML page...' : '⏳ Saving Family Guide draft...', 'status-loading');
+
+    try {
+        const guides = await fetchJsonFile(creds.owner, creds.repo, creds.token, 'data/guides.json');
+        const existing = editId ? guides.find(g => g.id === editId) : null;
+
+        const slugBase = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'family-guide';
+        const htmlSlug = `${slugBase}.html`;
+        const slugId = 'guide_' + title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/(^_|_$)/g, '');
+
+        // Upload new PDF if queued
+        if (guidePdfQueue && guidePdfQueue.base64) {
+            showToast(`⏳ Uploading PDF (${pdfFile})...`, 'status-loading');
+            await commitGitHubFile(creds.owner, creds.repo, creds.token, pdfFile, guidePdfQueue.base64, `Upload Family Guide PDF: ${pdfFile}`);
+        }
+
+        // Upload new Cover WebP if queued
+        if (guideCoverQueue && guideCoverQueue.base64) {
+            showToast(`⏳ Uploading cover art (${coverImage})...`, 'status-loading');
+            await commitGitHubFile(creds.owner, creds.repo, creds.token, `images/${coverImage}`, guideCoverQueue.base64, `Upload Family Guide Cover: ${coverImage}`);
+        }
+
+        let pageImages = existing?.pageImages ? [...existing.pageImages] : [];
+        let pageData = existing?.pageData ? [...existing.pageData] : [];
+
+        // If a new/revised PDF was selected, upload all 1..N WebP page images & replace manifest
+        if (Array.isArray(guidePagesQueue) && guidePagesQueue.length > 0) {
+            pageCount = guidePagesQueue.length;
+            pageImages = [];
+            pageData = [];
+
+            for (let i = 0; i < guidePagesQueue.length; i++) {
+                const pg = guidePagesQueue[i];
+                const imgPath = `images/guides/${slugBase}-page-${pg.page}.webp`;
+                showToast(`⏳ Uploading magazine page ${pg.page} of ${guidePagesQueue.length}...`, 'status-loading');
+                await commitGitHubFile(creds.owner, creds.repo, creds.token, imgPath, pg.base64, `Upload ${title} Page ${pg.page} WebP`);
+                pageImages.push(imgPath);
+                pageData.push({
+                    page: pg.page,
+                    image: imgPath,
+                    width: pg.width,
+                    height: pg.height,
+                    text: pg.text || '',
+                    links: Array.isArray(pg.links) ? pg.links : []
+                });
+            }
+        }
+
+        // Clean up any orphaned files from the previous version (e.g., extra pages when new PDF has fewer pages, or renamed PDF/cover/slug)
+        if (existing) {
+            const newPageSet = new Set(pageImages);
+            const oldPages = Array.isArray(existing.pageImages) ? existing.pageImages : [];
+            for (const oldImgPath of oldPages) {
+                if (oldImgPath && !newPageSet.has(oldImgPath)) {
+                    await deleteGitHubFile(creds.owner, creds.repo, creds.token, oldImgPath, `Remove old page image ${oldImgPath}`);
+                }
+            }
+            if (existing.pdfFile && existing.pdfFile !== pdfFile) {
+                await deleteGitHubFile(creds.owner, creds.repo, creds.token, existing.pdfFile, `Remove replaced PDF ${existing.pdfFile}`);
+            }
+            if (existing.coverImage && existing.coverImage !== coverImage) {
+                await deleteGitHubFile(creds.owner, creds.repo, creds.token, `images/${existing.coverImage}`, `Remove replaced cover ${existing.coverImage}`);
+            }
+            if (existing.slug && existing.slug !== htmlSlug) {
+                await deleteGitHubFile(creds.owner, creds.repo, creds.token, existing.slug, `Remove renamed guide HTML ${existing.slug}`);
+            }
+        }
+
+        const entry = {
+            id: editId || slugId,
+            slug: htmlSlug,
+            title,
+            subtitle,
+            season,
+            region,
+            status: isPublished ? 'published' : 'draft',
+            rank: existing ? (Number(existing.rank) || 1) : 1,
+            datePublished: existing?.datePublished || todayIso,
+            updatedAt: nowIso,
+            pageCount,
+            coverImage,
+            pdfFile,
+            standfirst,
+            highlights,
+            pageImages,
+            pageData,
+            extractedLinks: (Array.isArray(extractedLinks) && extractedLinks.length > 0) ? extractedLinks : (existing?.extractedLinks || []),
+            extractedText: extractedText || (existing?.extractedText || '')
+        };
+
+        // Generate & commit the standalone light-theme HTML guide page (or remove if switched to draft)
+        if (isPublished) {
+            showToast(`⏳ Generating standalone HTML page (${htmlSlug})...`, 'status-loading');
+            const fullGuideHtml = buildFullGuidePageHtml(entry);
+            await commitGitHubFile(creds.owner, creds.repo, creds.token, htmlSlug, btoa(unescape(encodeURIComponent(fullGuideHtml))), `Publish Family Guide HTML: ${htmlSlug}`);
+        } else if (existing?.slug) {
+            await deleteGitHubFile(creds.owner, creds.repo, creds.token, existing.slug, `Unpublish draft guide HTML: ${existing.slug}`);
+        }
+
+        const updated = editId ? guides.map(g => g.id === editId ? entry : g) : [entry, ...guides];
+        let pubRank = 1;
+        let draftRank = 1000;
+        updated.forEach((g, idx) => {
+            g.order = idx + 1;
+            if (g.status === 'published') {
+                g.rank = pubRank++;
+            } else {
+                g.rank = draftRank++;
+            }
+        });
+
+        currentCache.guides = updated;
+        renderDraggableTable('guides', 'manage-guides-table-container', currentCache.guides);
+
+        await commitGitHubFile(creds.owner, creds.repo, creds.token, 'data/guides.json', btoa(unescape(encodeURIComponent(JSON.stringify(updated, null, 2)))), `Save Family Guide: ${title}`);
+        await syncRepositorySitemap(creds, { guides: updated });
+        showToast(isPublished ? `🎉 Published "${title}" (${htmlSlug}) & updated sitemap.xml!` : `💾 Saved "${title}" as draft!`, 'status-success');
+        cancelEditMode();
+        loadManagementDashboard();
+    } catch (err) {
+        showToast(`❌ Guide Error: ${err.message}`, 'status-error');
+    }
+}
+window.handleGuideSubmit = handleGuideSubmit;
+
 /* --- 6. HTML Template Generators --- */
+function escapeGuideTemplateHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function getStaticHeaderNavHtml(activeUrl = '') {
+    const navItems = [
+        { title: 'Home', url: 'index.html' },
+        { title: "What's On", url: 'whats-on.html' },
+        { title: 'Family Guides', url: 'family-guides.html' },
+        { title: 'Theatre Guide', url: 'theatre-guide.html' },
+        { title: 'Tips for Parents', url: 'tips-for-parents.html' },
+        { title: 'Reviews', url: 'reviews.html' },
+        { title: 'News', url: 'news.html' },
+        { title: 'Panto Guide', url: 'pantomime.html' }
+    ];
+    return navItems.map(item => `<li><a href="${item.url}"${activeUrl === item.url ? ' class="active"' : ''}>${item.title}</a></li>`).join('\n                    ');
+}
+
+function getStaticFooterHtml() {
+    return `<div class="container">
+            <p class="footer-social-tagline">Follow us on social media</p>
+            <div class="footer-social-links">
+                <a href="https://www.facebook.com/share/1GMtoVD5PB/" target="_blank" rel="noopener noreferrer" aria-label="Visit our Facebook page">
+                    <i class="fa-brands fa-facebook" aria-hidden="true"></i>
+                </a>
+                <a href="https://www.instagram.com/behind.the.magic.curtain" target="_blank" rel="noopener noreferrer" aria-label="Visit our Instagram page">
+                    <i class="fa-brands fa-instagram" aria-hidden="true"></i>
+                </a>
+            </div>
+            <p class="footer-copyright">&copy; 2026 Behind the Magic Curtain. All rights reserved.</p>
+        </div>`;
+}
+
+function buildCompleteSitemapXml({ reviews = [], news = [], guides = [] }) {
+    const today = new Date().toISOString().split('T')[0];
+    const urls = [
+        { loc: 'https://behindthemagiccurtain.co.uk/', lastmod: today, changefreq: 'weekly', priority: '1.0' },
+        { loc: 'https://behindthemagiccurtain.co.uk/whats-on.html', lastmod: today, changefreq: 'daily', priority: '0.9' },
+        { loc: 'https://behindthemagiccurtain.co.uk/family-guides.html', lastmod: today, changefreq: 'weekly', priority: '0.9' },
+        { loc: 'https://behindthemagiccurtain.co.uk/reviews.html', lastmod: today, changefreq: 'weekly', priority: '0.9' },
+        { loc: 'https://behindthemagiccurtain.co.uk/news.html', lastmod: today, changefreq: 'daily', priority: '0.9' },
+        { loc: 'https://behindthemagiccurtain.co.uk/theatre-guide.html', lastmod: today, changefreq: 'monthly', priority: '0.8' },
+        { loc: 'https://behindthemagiccurtain.co.uk/tips-for-parents.html', lastmod: today, changefreq: 'monthly', priority: '0.8' },
+        { loc: 'https://behindthemagiccurtain.co.uk/pantomime.html', lastmod: today, changefreq: 'weekly', priority: '0.8' },
+        { loc: 'https://behindthemagiccurtain.co.uk/disneyland-paris.html', lastmod: '2026-08-27', changefreq: 'weekly', priority: '0.7' },
+        { loc: 'https://behindthemagiccurtain.co.uk/dlp-pre-arrival-checklist.html', lastmod: '2026-08-27', changefreq: 'monthly', priority: '0.6' },
+        { loc: 'https://behindthemagiccurtain.co.uk/dlp-rides-checklist.html', lastmod: '2026-08-27', changefreq: 'monthly', priority: '0.6' },
+        { loc: 'https://behindthemagiccurtain.co.uk/dlp-shows-guide.html', lastmod: '2026-08-27', changefreq: 'monthly', priority: '0.6' },
+        { loc: 'https://behindthemagiccurtain.co.uk/privacy.html', lastmod: '2026-08-27', changefreq: 'yearly', priority: '0.4' }
+    ];
+
+    const seen = new Set(urls.map(u => u.loc));
+
+    (guides || []).forEach(g => {
+        if (g.status === 'draft') return;
+        const slug = g.slug || `${(g.title || 'family-guide').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}.html`;
+        const loc = `https://behindthemagiccurtain.co.uk/${slug}`;
+        const lastmod = (g.updatedAt || g.datePublished || today).substring(0, 10);
+        if (!seen.has(loc)) {
+            seen.add(loc);
+            urls.push({ loc, lastmod, changefreq: 'weekly', priority: '0.9' });
+        }
+        if (g.pdfFile) {
+            const pdfLoc = `https://behindthemagiccurtain.co.uk/${g.pdfFile}`;
+            if (!seen.has(pdfLoc)) {
+                seen.add(pdfLoc);
+                urls.push({ loc: pdfLoc, lastmod, changefreq: 'monthly', priority: '0.8' });
+            }
+        }
+    });
+
+    (reviews || []).forEach(r => {
+        if (r.status === 'draft' || !r.slug) return;
+        const loc = `https://behindthemagiccurtain.co.uk/${r.slug}`;
+        const lastmod = (r.dateModified || r.dateDrafted || '2026-11-25').substring(0, 10);
+        if (!seen.has(loc)) {
+            seen.add(loc);
+            urls.push({ loc, lastmod, changefreq: 'monthly', priority: '0.8' });
+        }
+    });
+
+    (news || []).forEach(n => {
+        if (n.status === 'draft' || !n.slug) return;
+        const loc = `https://behindthemagiccurtain.co.uk/${n.slug}`;
+        const lastmod = (n.dateModified || n.datePublished || '2026-11-25').substring(0, 10);
+        if (!seen.has(loc)) {
+            seen.add(loc);
+            urls.push({ loc, lastmod, changefreq: 'monthly', priority: '0.7' });
+        }
+    });
+
+    const xmlEntries = urls.map(u => `  <url>
+    <loc>${escapeGuideTemplateHtml(u.loc)}</loc>
+    <lastmod>${escapeGuideTemplateHtml(u.lastmod)}</lastmod>
+    <changefreq>${u.changefreq}</changefreq>
+    <priority>${u.priority}</priority>
+  </url>`).join('\n');
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${xmlEntries}
+</urlset>
+`;
+}
+
+async function syncRepositorySitemap(creds, overrides = {}) {
+    if (!creds || !creds.owner || !creds.repo || !creds.token) return;
+    try {
+        const reviews = overrides.reviews || currentCache.reviews || await fetchJsonFile(creds.owner, creds.repo, creds.token, 'data/reviews.json').catch(() => []);
+        const news = overrides.news || currentCache.news || await fetchJsonFile(creds.owner, creds.repo, creds.token, 'data/news.json').catch(() => []);
+        const guides = overrides.guides || currentCache.guides || await fetchJsonFile(creds.owner, creds.repo, creds.token, 'data/guides.json').catch(() => []);
+
+        const sitemapXml = buildCompleteSitemapXml({ reviews, news, guides });
+        await commitGitHubFile(creds.owner, creds.repo, creds.token, 'sitemap.xml', btoa(unescape(encodeURIComponent(sitemapXml))), 'Auto-update sitemap.xml with live published pages');
+    } catch (err) {
+        console.warn('Could not auto-sync sitemap.xml:', err);
+    }
+}
+
+function buildFullGuidePageHtml(d) {
+    const slug = d.slug || `${(d.title || 'family-guide').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}.html`;
+    const canonicalUrl = `https://behindthemagiccurtain.co.uk/${slug}`;
+    const pdfFileName = (d.pdfFile || '').split('/').pop() || 'BTMC-Family-Guide.pdf';
+    const versionTag = d.updatedAt ? `?v=${ encodeURIComponent(d.updatedAt.replace(/[^0-9]/g, '').slice(0, 14)) }` : '';
+    const formattedDate = d.datePublished
+        ? new Date(d.datePublished).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+        : 'Seasonal Edition';
+    const isDraft = d.status === 'draft';
+    const robotsDirective = isDraft ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1';
+
+    const pages = Array.isArray(d.pageData) && d.pageData.length > 0
+        ? d.pageData
+        : (Array.isArray(d.pageImages) ? d.pageImages.map((img, i) => ({ page: i + 1, image: img, width: 596, height: 842, text: '', links: [] })) : []);
+
+    const extractedLinks = Array.isArray(d.extractedLinks) ? d.extractedLinks : [];
+
+    const guideSchema = JSON.stringify({
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "BreadcrumbList",
+                "@id": `${canonicalUrl}#breadcrumb`,
+                "itemListElement": [
+                    { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://behindthemagiccurtain.co.uk/" },
+                    { "@type": "ListItem", "position": 2, "name": "Family Guides", "item": "https://behindthemagiccurtain.co.uk/family-guides.html" },
+                    { "@type": "ListItem", "position": 3, "name": d.title, "item": canonicalUrl }
+                ]
+            },
+            {
+                "@type": ["Article", "PublicationIssue"],
+                "@id": `${canonicalUrl}#guide`,
+                "headline": d.title,
+                "name": d.title,
+                "alternativeHeadline": d.subtitle || "",
+                "description": d.standfirst || d.subtitle || d.title,
+                "image": [`https://behindthemagiccurtain.co.uk/images/${d.coverImage}`],
+                "datePublished": d.datePublished || "2026-11-01",
+                "dateModified": (d.updatedAt || d.datePublished || "2026-11-26").substring(0, 10),
+                "numberOfPages": d.pageCount || pages.length || 16,
+                "isAccessibleForFree": true,
+                "inLanguage": "en-GB",
+                "url": canonicalUrl,
+                "author": {
+                    "@type": "Organization",
+                    "name": "Behind the Magic Curtain",
+                    "url": "https://behindthemagiccurtain.co.uk/"
+                },
+                "publisher": {
+                    "@type": "Organization",
+                    "name": "Behind the Magic Curtain",
+                    "logo": {
+                        "@type": "ImageObject",
+                        "url": "https://behindthemagiccurtain.co.uk/images/logo.webp"
+                    }
+                },
+                "encoding": {
+                    "@type": "MediaObject",
+                    "contentUrl": `https://behindthemagiccurtain.co.uk/${d.pdfFile}`,
+                    "encodingFormat": "application/pdf"
+                }
+            },
+            ...(extractedLinks.length > 0 ? [{
+                "@type": "ItemList",
+                "name": `${d.title} - Featured Venues & Ticket Links`,
+                "numberOfItems": extractedLinks.length,
+                "itemListElement": extractedLinks.map((lnk, idx) => ({
+                    "@type": "ListItem",
+                    "position": idx + 1,
+                    "name": lnk.label || lnk.url,
+                    "url": lnk.url
+                }))
+            }] : [])
+        ]
+    });
+
+    const preloadLinksHtml = pages.slice(0, 4).map(pg =>
+        `    <link rel="preload" as="image" href="${escapeGuideTemplateHtml(pg.image)}${versionTag}">`
+    ).join('\n');
+
+    const pagesHtml = pages.map((pg, idx) => {
+        const pNum = pg.page || (idx + 1);
+        const imgSrc = `${escapeGuideTemplateHtml(pg.image)}${versionTag}`;
+        const links = Array.isArray(pg.links) ? pg.links : [];
+        const hotspotsHtml = links.map(lnk => `
+                        <a href="${escapeGuideTemplateHtml(lnk.url)}" target="_blank" rel="noopener noreferrer" class="guide-hotspot-link" title="${escapeGuideTemplateHtml(lnk.label || 'Open venue or booking link')}" aria-label="${escapeGuideTemplateHtml(lnk.label || 'Open venue or booking link')}" style="left:${lnk.leftPct}%; top:${lnk.topPct}%; width:${lnk.widthPct}%; height:${lnk.heightPct}%;"></a>`).join('');
+
+        const srLinksHtml = links.length > 0
+            ? `<ul>${links.map(lnk => `<li><a href="${escapeGuideTemplateHtml(lnk.url)}">${escapeGuideTemplateHtml(lnk.label || lnk.url)}</a></li>`).join('')}</ul>`
+            : '';
+
+        return `
+                <article class="guide-magazine-page" id="page-${pNum}" aria-label="${escapeGuideTemplateHtml(d.title)} - Page ${pNum} of ${pages.length}">
+                    <div class="guide-page-stage">
+                        <img src="${imgSrc}" alt="${escapeGuideTemplateHtml(d.title)} - Page ${pNum}" width="${Math.round(pg.width || 596)}" height="${Math.round(pg.height || 842)}" loading="eager" fetchpriority="${pNum <= 3 ? 'high' : 'auto'}" decoding="sync">
+                        <div class="guide-page-hotspots">${hotspotsHtml}
+                        </div>
+                    </div>
+                    <div class="sr-only">
+                        <h2>${escapeGuideTemplateHtml(d.title)} - Page ${pNum}</h2>
+                        <p>${escapeGuideTemplateHtml(pg.text || '')}</p>
+                        ${srLinksHtml}
+                    </div>
+                </article>`;
+    }).join('\n');
+
+    return `<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${escapeGuideTemplateHtml(d.title)} | Behind the Magic Curtain</title>
+
+    <!-- BTMC Favicons -->
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="/favicon-512x512.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="icon" href="/favicon.ico">
+
+    <meta name="description" content="${escapeGuideTemplateHtml(d.standfirst || d.subtitle || d.title)}">
+    <meta name="robots" content="${robotsDirective}">
+    <link rel="canonical" href="${canonicalUrl}">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Behind the Magic Curtain">
+    <meta property="og:locale" content="en_GB">
+    <meta property="og:title" content="${escapeGuideTemplateHtml(d.title)} | Behind the Magic Curtain">
+    <meta property="og:description" content="${escapeGuideTemplateHtml(d.standfirst || d.subtitle || d.title)}">
+    <meta property="og:url" content="${canonicalUrl}">
+    <meta property="og:image" content="https://behindthemagiccurtain.co.uk/images/${escapeGuideTemplateHtml(d.coverImage)}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="${escapeGuideTemplateHtml(d.title)} | Behind the Magic Curtain">
+    <meta name="twitter:description" content="${escapeGuideTemplateHtml(d.standfirst || d.subtitle || d.title)}">
+    <meta name="twitter:image" content="https://behindthemagiccurtain.co.uk/images/${escapeGuideTemplateHtml(d.coverImage)}">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Poppins:wght@400;500;600;700&family=Raleway:wght@500;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+${preloadLinksHtml}
+    <script type="application/ld+json">
+    ${guideSchema}
+    <\/script>
+    <style>
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+        .guide-sticky-toolbar {
+            position: sticky;
+            top: 72px;
+            z-index: 90;
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(8px);
+            border-bottom: 1px solid var(--color-border, #e2e8f0);
+            padding: 10px 0;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+        }
+        .guide-sticky-toolbar-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .guide-magazine-stack {
+            max-width: 860px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+        .guide-magazine-page {
+            background: #ffffff;
+            border-radius: 12px;
+            border: none;
+            box-shadow: 0 0 0 1px #e2e8f0, 0 10px 28px rgba(15, 23, 42, 0.08);
+            overflow: hidden;
+        }
+        .guide-page-stage {
+            position: relative;
+            width: 100%;
+            line-height: 0;
+        }
+        .guide-page-stage img {
+            display: block;
+            width: 100%;
+            height: auto;
+            user-select: none;
+            image-rendering: -webkit-optimize-contrast;
+            transform: translateZ(0);
+            backface-visibility: hidden;
+        }
+        .guide-page-hotspots {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 5;
+        }
+        .guide-hotspot-link {
+            position: absolute;
+            pointer-events: auto;
+            display: block;
+            background: transparent;
+            border: none;
+            outline: none;
+            text-decoration: none;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .guide-subscribe-card {
+            max-width: 860px;
+            margin: 36px auto 10px auto;
+            background: linear-gradient(135deg, #fffdf9 0%, #f0fdfa 100%);
+            border: 2px solid var(--color-accent, #00838f);
+            border-radius: 16px;
+            padding: 24px 26px;
+            box-shadow: 0 10px 28px rgba(0, 131, 143, 0.10);
+        }
+        .guide-subscribe-top {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+        .guide-subscribe-form {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+        .guide-subscribe-form input[type="text"],
+        .guide-subscribe-form input[type="email"] {
+            flex: 1 1 200px;
+            padding: 11px 15px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            font-size: 0.94rem;
+            font-family: var(--font-body);
+            background: #fff;
+        }
+        @media (max-width: 640px) {
+            .guide-sticky-toolbar {
+                top: 62px;
+                padding: 8px 0;
+            }
+            .guide-magazine-stack {
+                gap: 16px;
+            }
+            .guide-magazine-page {
+                border-radius: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="site-header">
+        <div class="container">
+            <div class="logo"><a href="index.html">Behind the Magic Curtain</a></div>
+            <nav class="main-nav" aria-label="Main Navigation"><button class="nav-toggle" aria-label="Toggle navigation menu"><span class="hamburger"></span></button>
+                <ul>
+                    ${getStaticHeaderNavHtml('family-guides.html')}
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <section class="page-header" style="padding-bottom: 28px;">
+            <div class="container" style="max-width: 860px;">
+                <div style="display:flex; justify-content:center; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px;">
+                    <span class="tag" style="background:var(--color-primary); color:#fff;">${escapeGuideTemplateHtml(d.season || 'Seasonal Guide')}</span>
+                    <span class="tag" style="background:var(--color-accent); color:#fff;"><i class="fa-solid fa-location-dot"></i> ${escapeGuideTemplateHtml(d.region || 'West Midlands')}</span>
+                    <span class="tag" style="background:#f1f5f9; color:#334155;"><i class="fa-regular fa-file-lines"></i> ${pages.length} Pages</span>
+                    <time datetime="${escapeGuideTemplateHtml(d.datePublished || '')}" style="font-size:0.85rem; color:var(--color-text-light);"><i class="fa-regular fa-clock"></i> ${formattedDate}</time>
+                </div>
+                <h1>${escapeGuideTemplateHtml(d.title)}</h1>
+                ${d.subtitle ? `<p style="font-size:1.12rem; font-weight:600; color:var(--color-primary); margin-top:8px;">${escapeGuideTemplateHtml(d.subtitle)}</p>` : ''}
+                ${d.standfirst ? `<p style="font-size:1rem; color:var(--color-text-light); max-width:740px; margin:10px auto 0 auto; line-height:1.6;">${escapeGuideTemplateHtml(d.standfirst)}</p>` : ''}
+                <div style="margin-top: 20px; display:flex; justify-content:center; gap:12px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-primary" onclick="downloadGuidePdf('${escapeGuideTemplateHtml(d.pdfFile)}${versionTag}', '${escapeGuideTemplateHtml(pdfFileName)}', this)">
+                        <i class="fa-solid fa-file-arrow-down"></i> Download Free PDF
+                    </button>
+                    <a href="family-guides.html" class="btn btn-secondary">
+                        <i class="fa-solid fa-arrow-left"></i> Back to Family Guides
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <div class="guide-sticky-toolbar">
+            <div class="container" style="max-width: 860px;">
+                <div class="guide-sticky-toolbar-inner">
+                    <div style="display:flex; align-items:center; gap:12px; min-width:0;">
+                        <a href="family-guides.html" style="color:var(--color-text); text-decoration:none; font-weight:700; font-size:0.88rem; display:inline-flex; align-items:center; gap:6px; white-space:nowrap;">
+                            <i class="fa-solid fa-arrow-left" style="color:var(--color-primary);"></i> All Guides
+                        </a>
+                        <span style="color:#cbd5e1;">|</span>
+                        <span style="font-weight:600; font-size:0.88rem; color:#475569; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                            ${escapeGuideTemplateHtml(d.title)} (${pages.length} Pages)
+                        </span>
+                    </div>
+                    <button type="button" class="btn btn-primary" style="padding: 7px 16px; font-size: 0.84rem;" onclick="downloadGuidePdf('${escapeGuideTemplateHtml(d.pdfFile)}${versionTag}', '${escapeGuideTemplateHtml(pdfFileName)}', this)">
+                        <i class="fa-solid fa-file-arrow-down"></i> Download Free PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <section class="page-content" style="padding-top: 28px;">
+            <div class="container">
+                <div class="guide-magazine-stack">
+${pagesHtml}
+                </div>
+
+                <!-- Subscribe & Follow Card Below Guide -->
+                <section class="guide-subscribe-card" aria-label="Subscribe for Future Midlands Family Guides">
+                    <div class="guide-subscribe-top">
+                        <div>
+                            <h3 style="margin: 0 0 4px 0; font-family: var(--font-heading); font-size: 1.3rem; color: var(--color-text);">
+                                <i class="fa-solid fa-envelope-open-text" style="color: var(--color-accent, #00838f); margin-right: 6px;"></i> Loving this guide? Get our next Midlands Family Guide straight to your inbox!
+                            </h3>
+                            <p style="margin: 0; font-size: 0.92rem; color: #475569;">
+                                Follow us on social media and join our free BTMC Family Club so you never miss a new Midlands family guide, accessible performance alert, or discount code as soon as it drops.
+                            </p>
+                        </div>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <a href="https://www.instagram.com/behindthemagiccurtain" target="_blank" rel="noopener" class="btn btn-secondary" style="padding: 8px 14px; font-size: 0.84rem; display: inline-flex; align-items: center; gap: 6px; text-decoration: none;">
+                                <i class="fa-brands fa-instagram" style="font-size: 1rem; color: #e1306c;"></i> Follow on Instagram
+                            </a>
+                            <a href="https://www.facebook.com/behindthemagiccurtain" target="_blank" rel="noopener" class="btn btn-secondary" style="padding: 8px 14px; font-size: 0.84rem; display: inline-flex; align-items: center; gap: 6px; text-decoration: none;">
+                                <i class="fa-brands fa-facebook" style="font-size: 1rem; color: #1877f2;"></i> Follow on Facebook
+                            </a>
+                        </div>
+                    </div>
+                    <form id="guides-page-subscribe-form" class="guide-subscribe-form" onsubmit="event.preventDefault(); handleGuidesSubscription('page');">
+                        <input type="text" id="guides-sub-name" placeholder="Your Name *" required aria-label="Your Name">
+                        <input type="email" id="guides-sub-email" placeholder="Your Email Address *" required aria-label="Your Email Address">
+                        <button type="submit" id="guides-sub-btn" class="btn btn-primary" style="padding: 11px 22px; font-weight: 700; white-space: nowrap;">
+                            <i class="fa-solid fa-paper-plane"></i> Send Me the Next Guide
+                        </button>
+                    </form>
+                    <p style="margin: 8px 0 0 0; font-size: 0.76rem; color: #64748b;">
+                        Zero spam. All guides are 100% free. You can <a href="unsubscribe.html" style="color: var(--color-accent); text-decoration: underline;">unsubscribe or delete your data</a> anytime.
+                    </p>
+                </section>
+
+                <div style="margin-top: 32px; text-align: center; display:flex; justify-content:center; gap:14px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-primary" onclick="downloadGuidePdf('${escapeGuideTemplateHtml(d.pdfFile)}${versionTag}', '${escapeGuideTemplateHtml(pdfFileName)}', this)">
+                        <i class="fa-solid fa-file-arrow-down"></i> Download Free PDF
+                    </button>
+                    <a href="family-guides.html" class="btn btn-secondary"><i class="fa-solid fa-arrow-left"></i> Back to All Family Guides</a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Hidden Google Form Target for Guides Club Opt-In -->
+    <iframe name="guides_submit_target_iframe" id="guides_submit_target_iframe" style="display:none;"></iframe>
+    <form id="native_guides_form" action="https://docs.google.com/forms/d/e/1FAIpQLScODeuHl2_gKBfoitmXdtpmIavjbk3pKyVq3ctHFOnhsgdObg/formResponse" method="POST" target="guides_submit_target_iframe" style="display:none;">
+        <input type="hidden" name="entry.1934084784" id="guides_gform_optin">
+        <input type="hidden" name="entry.1983797623" id="guides_gform_contact">
+        <input type="hidden" name="entry.266837979" id="guides_gform_diary">
+    </form>
+
+    <footer class="site-footer">${getStaticFooterHtml()}</footer>
+    <script src="script.js"><\/script>
+</body>
+</html>`;
+}
+window.buildFullGuidePageHtml = buildFullGuidePageHtml;
+
 function buildFullNewsPageHtml(d) {
+    const isDraft = d.status === 'draft' || !d.datePublished;
     const formattedDate = d.datePublished 
         ? new Date(d.datePublished).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
         : 'Draft (Not Published)';
+    const canonicalUrl = `https://behindthemagiccurtain.co.uk/${d.slug}`;
+    const robotsDirective = isDraft ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1';
+    const cleanSummary = (d.summary || '').replace(/\s+/g, ' ').trim();
     
     let gallerySection = '';
     if (d.galleryImages && Array.isArray(d.galleryImages) && d.galleryImages.length > 0) {
@@ -2192,7 +3215,7 @@ function buildFullNewsPageHtml(d) {
                 <div class="swiper-wrapper">
                     ${d.galleryImages.map(imgName => `
                     <div class="swiper-slide">
-                        <img src="images/${imgName}" alt="Gallery photo for ${d.title}" loading="lazy">
+                        <img src="images/${imgName}" alt="Gallery photo for ${escapeGuideTemplateHtml(d.title)}" loading="lazy">
                     </div>`).join('\n')}
                 </div>
                 <div class="swiper-pagination"></div>
@@ -2212,33 +3235,50 @@ function buildFullNewsPageHtml(d) {
 
     const newsSchema = JSON.stringify({
         "@context": "https://schema.org",
-        "@type": "NewsArticle",
-        "headline": d.title,
-        "image": [`https://behindthemagiccurtain.co.uk/images/${d.mainImage}`],
-        "datePublished": d.datePublished,
-        "dateModified": d.dateModified,
-        "author": [{
-            "@type": "Person",
-            "name": d.author,
-            "jobTitle": "Theatre Critic & Features Writer"
-        }],
-        "publisher": {
-            "@type": "Organization",
-            "name": "Behind the Magic Curtain",
-            "logo": {
-                "@type": "ImageObject",
-                "url": "https://behindthemagiccurtain.co.uk/images/logo.webp"
+        "@graph": [
+            {
+                "@type": "BreadcrumbList",
+                "@id": `${canonicalUrl}#breadcrumb`,
+                "itemListElement": [
+                    { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://behindthemagiccurtain.co.uk/" },
+                    { "@type": "ListItem", "position": 2, "name": "News", "item": "https://behindthemagiccurtain.co.uk/news.html" },
+                    { "@type": "ListItem", "position": 3, "name": d.title, "item": canonicalUrl }
+                ]
+            },
+            {
+                "@type": "NewsArticle",
+                "@id": `${canonicalUrl}#newsarticle`,
+                "mainEntityOfPage": canonicalUrl,
+                "headline": d.title,
+                "image": [`https://behindthemagiccurtain.co.uk/images/${d.mainImage}`],
+                "datePublished": d.datePublished,
+                "dateModified": d.dateModified,
+                "inLanguage": "en-GB",
+                "author": [{
+                    "@type": "Person",
+                    "name": d.author,
+                    "jobTitle": "Theatre Critic & Features Writer"
+                }],
+                "publisher": {
+                    "@type": "Organization",
+                    "name": "Behind the Magic Curtain",
+                    "url": "https://behindthemagiccurtain.co.uk/",
+                    "logo": {
+                        "@type": "ImageObject",
+                        "url": "https://behindthemagiccurtain.co.uk/images/logo.webp"
+                    }
+                },
+                "description": cleanSummary
             }
-        },
-        "description": d.summary
+        ]
     });
 
     return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${d.title} | Behind the Magic Curtain</title>
+    <title>${escapeGuideTemplateHtml(d.title)} | Behind the Magic Curtain</title>
     
     <!-- BTMC Favicons -->
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
@@ -2248,11 +3288,20 @@ function buildFullNewsPageHtml(d) {
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="icon" href="/favicon.ico">
 
-    <meta name="description" content="${d.summary}">
+    <meta name="description" content="${escapeGuideTemplateHtml(cleanSummary)}">
+    <meta name="robots" content="${robotsDirective}">
+    <link rel="canonical" href="${canonicalUrl}">
     <meta property="og:type" content="article">
-    <meta property="og:title" content="${d.title} | Behind the Magic Curtain">
-    <meta property="og:description" content="${d.summary}">
-    <meta property="og:image" content="images/${d.mainImage}">
+    <meta property="og:site_name" content="Behind the Magic Curtain">
+    <meta property="og:locale" content="en_GB">
+    <meta property="og:url" content="${canonicalUrl}">
+    <meta property="og:title" content="${escapeGuideTemplateHtml(d.title)} | Behind the Magic Curtain">
+    <meta property="og:description" content="${escapeGuideTemplateHtml(cleanSummary)}">
+    <meta property="og:image" content="https://behindthemagiccurtain.co.uk/images/${escapeGuideTemplateHtml(d.mainImage)}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="${escapeGuideTemplateHtml(d.title)} | Behind the Magic Curtain">
+    <meta name="twitter:description" content="${escapeGuideTemplateHtml(cleanSummary)}">
+    <meta name="twitter:image" content="https://behindthemagiccurtain.co.uk/images/${escapeGuideTemplateHtml(d.mainImage)}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Poppins:wght@400;500;600;700&family=Raleway:wght@500;700;800&display=swap" rel="stylesheet">
@@ -2267,8 +3316,10 @@ function buildFullNewsPageHtml(d) {
     <header class="site-header">
         <div class="container">
             <div class="logo"><a href="index.html">Behind the Magic Curtain</a></div>
-            <nav class="main-nav"><button class="nav-toggle" aria-label="toggle navigation"><span class="hamburger"></span></button>
-                <ul></ul>
+            <nav class="main-nav" aria-label="Main Navigation"><button class="nav-toggle" aria-label="Toggle navigation menu"><span class="hamburger"></span></button>
+                <ul>
+                    ${getStaticHeaderNavHtml('news.html')}
+                </ul>
             </nav>
         </div>
     </header>
@@ -2276,16 +3327,16 @@ function buildFullNewsPageHtml(d) {
         <section class="page-header">
             <div class="container" style="max-width: 820px;">
                 <div style="display:flex; justify-content:center; gap:12px; align-items:center; margin-bottom:12px;">
-                    <span class="tag" style="background:var(--color-accent);">${d.category || 'News'}</span>
+                    <span class="tag" style="background:var(--color-accent);">${escapeGuideTemplateHtml(d.category || 'News')}</span>
                     <time datetime="${d.datePublished}" style="font-size:0.85rem; color:var(--color-text-light);"><i class="fa-regular fa-clock"></i> ${formattedDate}</time>
                 </div>
-                <h1>${d.title}</h1>
-                <p style="font-size:1.15rem; color:var(--color-text-light); margin-top:12px;">By <strong>${d.author}</strong></p>
+                <h1>${escapeGuideTemplateHtml(d.title)}</h1>
+                <p style="font-size:1.15rem; color:var(--color-text-light); margin-top:12px;">By <strong>${escapeGuideTemplateHtml(d.author)}</strong></p>
             </div>
         </section>
         <section class="page-content">
             <div class="container content-article">
-                <img src="images/${d.mainImage}" alt="${d.title}" class="review-main-image" loading="lazy">
+                <img src="images/${d.mainImage}" alt="${escapeGuideTemplateHtml(d.title)}" class="review-main-image" loading="lazy">
                 ${d.bodyHtml}
                 ${gallerySection}
                 ${detailsCardSection}
@@ -2295,7 +3346,7 @@ function buildFullNewsPageHtml(d) {
             </div>
         </section>
     </main>
-    <footer class="site-footer"><div class="container"></div></footer>
+    <footer class="site-footer">${getStaticFooterHtml()}</footer>
     <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"><\/script>
     <script src="script.js"><\/script>
 </body>
@@ -2305,14 +3356,23 @@ function buildFullNewsPageHtml(d) {
 
 function buildFullReviewPageHtml(d) {
     const ratingPercent = (parseFloat(d.rating) / 5) * 100;
-    let tags = `<span class="tag tag-age">${d.age}</span>`;
+    const canonicalUrl = `https://behindthemagiccurtain.co.uk/${d.slug}`;
+    const isDraft = d.status === 'draft';
+    const robotsDirective = isDraft ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1';
+    const cleanSummary = (d.summary || '').replace(/\s+/g, ' ').trim();
+
+    let tags = `<span class="tag tag-age">${escapeGuideTemplateHtml(d.age)}</span>`;
     if (d.tags?.adhd) tags += `\n<span class="tag tag-adhd">Sensory Strategy</span>`;
     if (d.tags?.sensory) tags += `\n<span class="tag tag-sensory">Sensory Notes</span>`;
     if (d.tags?.mature) tags += `\n<span class="tag tag-mature">Mature themes</span>`;
 
     let tipsSection = '';
     if (d.tipsHtml && d.tipsHtml.trim()) {
-        tipsSection = `<article>\n<h3>Sensory Strategies & Parent Insights</h3>\n${d.tipsHtml}\n</article>`;
+        const trimmedTips = d.tipsHtml.trim();
+        const wrappedTips = (/^<(ul|ol)\b/i.test(trimmedTips) || !/<li\b/i.test(trimmedTips))
+            ? trimmedTips
+            : `<ul>\n${trimmedTips}\n</ul>`;
+        tipsSection = `<article>\n<h3>Sensory Strategies & Parent Insights</h3>\n${wrappedTips}\n</article>`;
     } else if (d.tips && d.tips.length > 0) {
         tipsSection = `<article>\n<h3>Sensory Strategies & Parent Insights</h3>\n<ul>\n${d.tips.map(t => `<li>${t}</li>`).join('\n')}\n</ul>\n</article>`;
     }
@@ -2326,7 +3386,7 @@ function buildFullReviewPageHtml(d) {
                 <div class="swiper-wrapper">
                     ${d.galleryImages.map(imgName => `
                     <div class="swiper-slide">
-                        <img src="images/${imgName}" alt="Production scene from ${d.title}" loading="lazy">
+                        <img src="images/${imgName}" alt="Production scene from ${escapeGuideTemplateHtml(d.title)}" loading="lazy">
                     </div>`).join('\n')}
                 </div>
                 <div class="swiper-pagination"></div>
@@ -2342,40 +3402,69 @@ function buildFullReviewPageHtml(d) {
 
     const reviewSchema = JSON.stringify({
         "@context": "https://schema.org",
-        "@type": "Review",
-        "name": `${d.title} Sensory Review`,
-        "reviewBody": d.summary,
-        "author": {
-            "@type": "Person",
-            "name": "Katy Rose Meaney",
-            "jobTitle": "Theatre Critic & Features Writer"
-        },
-        "itemReviewed": {
-            "@type": "TheaterEvent",
-            "name": d.title,
-            "location": {
-                "@type": "Place",
-                "address": {
-                    "@type": "PostalAddress",
-                    "addressRegion": "West Midlands",
-                    "addressCountry": "UK"
-                }
+        "@graph": [
+            {
+                "@type": "BreadcrumbList",
+                "@id": `${canonicalUrl}#breadcrumb`,
+                "itemListElement": [
+                    { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://behindthemagiccurtain.co.uk/" },
+                    { "@type": "ListItem", "position": 2, "name": "Reviews", "item": "https://behindthemagiccurtain.co.uk/reviews.html" },
+                    { "@type": "ListItem", "position": 3, "name": d.title, "item": canonicalUrl }
+                ]
             },
-            ...(accessFeatures.length > 0 && { "accessibilityFeature": [...new Set(accessFeatures)] })
-        },
-        "reviewRating": {
-            "@type": "Rating",
-            "ratingValue": d.rating,
-            "bestRating": "5"
-        }
+            {
+                "@type": "Review",
+                "@id": `${canonicalUrl}#review`,
+                "url": canonicalUrl,
+                "inLanguage": "en-GB",
+                "name": `${d.title} Sensory Review`,
+                "reviewBody": cleanSummary,
+                "datePublished": (d.dateDrafted || d.dateModified || "2026-11-25").substring(0, 10),
+                "dateModified": (d.dateModified || d.dateDrafted || "2026-11-25").substring(0, 10),
+                "author": {
+                    "@type": "Person",
+                    "name": "Katy Rose Meaney",
+                    "jobTitle": "Theatre Critic & Features Writer"
+                },
+                "publisher": {
+                    "@type": "Organization",
+                    "name": "Behind the Magic Curtain",
+                    "url": "https://behindthemagiccurtain.co.uk/",
+                    "logo": {
+                        "@type": "ImageObject",
+                        "url": "https://behindthemagiccurtain.co.uk/images/logo.webp"
+                    }
+                },
+                "itemReviewed": {
+                    "@type": "TheaterEvent",
+                    "name": d.title,
+                    "image": `https://behindthemagiccurtain.co.uk/images/${d.mainImage}`,
+                    "location": {
+                        "@type": "Place",
+                        "name": "West Midlands Theatre Venue",
+                        "address": {
+                            "@type": "PostalAddress",
+                            "addressRegion": "West Midlands",
+                            "addressCountry": "UK"
+                        }
+                    },
+                    ...(accessFeatures.length > 0 && { "accessibilityFeature": [...new Set(accessFeatures)] })
+                },
+                "reviewRating": {
+                    "@type": "Rating",
+                    "ratingValue": d.rating,
+                    "bestRating": "5"
+                }
+            }
+        ]
     });
 
     return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${d.title} Review & Sensory Guide | Behind the Magic Curtain</title>
+    <title>${escapeGuideTemplateHtml(d.title)} Review & Sensory Guide | Behind the Magic Curtain</title>
     
     <!-- BTMC Favicons -->
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
@@ -2385,11 +3474,20 @@ function buildFullReviewPageHtml(d) {
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="icon" href="/favicon.ico">
 
-    <meta name="description" content="${d.summary}">
+    <meta name="description" content="${escapeGuideTemplateHtml(cleanSummary)}">
+    <meta name="robots" content="${robotsDirective}">
+    <link rel="canonical" href="${canonicalUrl}">
     <meta property="og:type" content="article">
-    <meta property="og:title" content="${d.title} Review & Sensory Guide | Behind the Magic Curtain">
-    <meta property="og:description" content="${d.summary}">
-    <meta property="og:image" content="images/${d.mainImage}">
+    <meta property="og:site_name" content="Behind the Magic Curtain">
+    <meta property="og:locale" content="en_GB">
+    <meta property="og:url" content="${canonicalUrl}">
+    <meta property="og:title" content="${escapeGuideTemplateHtml(d.title)} Review & Sensory Guide | Behind the Magic Curtain">
+    <meta property="og:description" content="${escapeGuideTemplateHtml(cleanSummary)}">
+    <meta property="og:image" content="https://behindthemagiccurtain.co.uk/images/${escapeGuideTemplateHtml(d.mainImage)}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="${escapeGuideTemplateHtml(d.title)} Review & Sensory Guide | Behind the Magic Curtain">
+    <meta name="twitter:description" content="${escapeGuideTemplateHtml(cleanSummary)}">
+    <meta name="twitter:image" content="https://behindthemagiccurtain.co.uk/images/${escapeGuideTemplateHtml(d.mainImage)}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Poppins:wght@400;500;600;700&family=Raleway:wght@500;700;800&display=swap" rel="stylesheet">
@@ -2404,16 +3502,18 @@ function buildFullReviewPageHtml(d) {
     <header class="site-header">
         <div class="container">
             <div class="logo"><a href="index.html">Behind the Magic Curtain</a></div>
-            <nav class="main-nav"><button class="nav-toggle" aria-label="toggle navigation"><span class="hamburger"></span></button>
-                <ul></ul>
+            <nav class="main-nav" aria-label="Main Navigation"><button class="nav-toggle" aria-label="Toggle navigation menu"><span class="hamburger"></span></button>
+                <ul>
+                    ${getStaticHeaderNavHtml('reviews.html')}
+                </ul>
             </nav>
         </div>
     </header>
     <main>
         <section class="review-header page-header">
             <div class="container">
-                <h1>${d.title}</h1>
-                <p class="review-subtitle">${d.subtitle}</p>
+                <h1>${escapeGuideTemplateHtml(d.title)}</h1>
+                <p class="review-subtitle">${escapeGuideTemplateHtml(d.subtitle)}</p>
                 <div class="star-rating" role="img" aria-label="Rated ${d.rating} out of 5 stars">
                     <div class="stars-empty"><i class="fa-regular fa-star"></i><i class="fa-regular fa-star"></i><i class="fa-regular fa-star"></i><i class="fa-regular fa-star"></i><i class="fa-regular fa-star"></i></div>
                     <div class="stars-full" style="width: ${ratingPercent}%;"><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i></div>
@@ -2423,7 +3523,7 @@ function buildFullReviewPageHtml(d) {
         </section>
         <section class="page-content">
             <div class="container content-article">
-                <img src="images/${d.mainImage}" alt="${d.altText || d.title}" class="review-main-image" loading="lazy">
+                <img src="images/${d.mainImage}" alt="${escapeGuideTemplateHtml(d.altText || d.title)}" class="review-main-image" loading="lazy">
                 <h2>Our Family Verdict</h2>
                 ${d.bodyHtml}
                 ${gallerySection}
@@ -2431,7 +3531,7 @@ function buildFullReviewPageHtml(d) {
             </div>
         </section>
     </main>
-    <footer class="site-footer"><div class="container"></div></footer>
+    <footer class="site-footer">${getStaticFooterHtml()}</footer>
     <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"><\/script>
     <script src="script.js"><\/script>
 </body>
@@ -2465,6 +3565,12 @@ async function loadManagementDashboard() {
         const whatson = await loadData('data/whatson.json');
         currentCache.whatson = whatson.sort((a,b) => (Number(a.rank)||0) - (Number(b.rank)||0));
         renderDraggableTable('whatson', 'manage-whatson-table-container', currentCache.whatson);
+    } catch (err) {}
+
+    try {
+        const guides = await loadData('data/guides.json');
+        currentCache.guides = guides.sort((a,b) => ((a.order !== undefined ? Number(a.order) : Number(a.rank)) || 0) - ((b.order !== undefined ? Number(b.order) : Number(b.rank)) || 0));
+        renderDraggableTable('guides', 'manage-guides-table-container', currentCache.guides);
     } catch (err) {}
 
     try {
@@ -2532,7 +3638,7 @@ async function moveItemRank(type, index, direction) {
     const [movedItem] = list.splice(index, 1);
     list.splice(targetIndex, 0, movedItem);
 
-    if (type === 'reviews' || type === 'news') {
+    if (type === 'reviews' || type === 'news' || type === 'guides') {
         let publishedRank = 1;
         let draftRank = 1000;
         list.forEach((item, idx) => {
@@ -2550,6 +3656,7 @@ async function moveItemRank(type, index, direction) {
     const containerMap = {
         reviews: 'manage-reviews-table-container',
         whatson: 'manage-whatson-table-container',
+        guides: 'manage-guides-table-container',
         theatres: 'manage-theatres-table-container',
         news: 'manage-news-table-container'
     };
@@ -2605,9 +3712,10 @@ function renderDraggableTable(type, containerId, items) {
             <thead>
                 <tr>
                     <th style="width: 120px;">Rank &amp; Order</th>
-                    <th>${type === 'theatres' ? 'Theatre / Venue' : (type === 'whatson' ? 'Show Title' : 'Title')}</th>
-                    ${(type === 'reviews' || type === 'whatson' || type === 'news') ? '<th style="width: 160px;">Slot</th>' : ''}
+                    <th>${type === 'theatres' ? 'Theatre / Venue' : (type === 'whatson' ? 'Show Title' : (type === 'guides' ? 'Family Guide Title' : 'Title'))}</th>
+                    ${(type === 'reviews' || type === 'whatson' || type === 'news' || type === 'guides') ? '<th style="width: 160px;">Slot</th>' : ''}
                     ${type === 'whatson' ? '<th>Venue</th><th style="min-width: 170px;">Filter Tags</th><th>End Date</th>' : ''}
+                    ${type === 'guides' ? '<th>Edition / Season</th><th>SEO &amp; UTM Index</th>' : ''}
                     ${type === 'theatres' ? '<th style="width: 220px;">City / Location (Editable)</th>' : ''}
                     ${type === 'news' ? '<th>Category</th><th>Publication Date</th>' : ''}
                     <th style="width: 180px;">Actions</th>
@@ -2628,7 +3736,7 @@ function renderDraggableTable(type, containerId, items) {
         if (isDraft) {
             rankBadgeHtml = `<span class="rank-badge rank-badge-draft">Draft</span>`;
         } else {
-            if (type === 'reviews' || type === 'news') {
+            if (type === 'reviews' || type === 'news' || type === 'guides') {
                 publishedCount++;
                 rankBadgeHtml = `<span class="rank-badge">#${publishedCount}</span>`;
             } else {
@@ -2651,6 +3759,16 @@ function renderDraggableTable(type, containerId, items) {
                     </div>
                 </div>
             `;
+        } else if (type === 'guides' && item.coverImage) {
+            titleContent = `
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <img src="images/${item.coverImage}" alt="${item.title}" style="width:38px; height:52px; object-fit:cover; border-radius:4px; border:1px solid #cbd5e1; flex-shrink:0;" onerror="this.style.display='none'">
+                    <div>
+                        <strong>${item.title}</strong>
+                        <div style="font-size:0.74rem; color:#64748b;">${item.pdfFile || ''}</div>
+                    </div>
+                </div>
+            `;
         }
         if (isDraft) {
             titleContent += ` <span class="badge-status-draft"><i class="fa-solid fa-file-pen"></i> Draft</span>`;
@@ -2662,6 +3780,12 @@ function renderDraggableTable(type, containerId, items) {
                 slotHtml = `<td><span class="badge-draft-slot"><i class="fa-solid fa-eye-slash"></i> Hidden (Draft)</span></td>`;
             } else {
                 slotHtml = `<td>${publishedCount <= 3 ? `<span class="badge-featured">Homepage #${publishedCount}</span>` : '<span style="color:#888; font-size:0.85rem;">Directory</span>'}</td>`;
+            }
+        } else if (type === 'guides') {
+            if (isDraft) {
+                slotHtml = `<td><span class="badge-draft-slot"><i class="fa-solid fa-eye-slash"></i> Hidden (Draft)</span></td>`;
+            } else {
+                slotHtml = `<td>${publishedCount === 1 ? `<span class="badge-featured">Featured Issue #1</span>` : '<span style="color:#888; font-size:0.85rem;">Archive Shelf</span>'}</td>`;
             }
         } else if (type === 'whatson') {
             if (isDraft) {
@@ -2681,8 +3805,28 @@ function renderDraggableTable(type, containerId, items) {
             newsMetaHtml = `<td>${item.category || 'News'}</td><td>${dateStr}</td>`;
         }
 
+        let guidesMetaHtml = '';
+        if (type === 'guides') {
+            const linkCount = Array.isArray(item.extractedLinks) ? item.extractedLinks.length : 0;
+            const pgCount = item.pageCount || 16;
+            guidesMetaHtml = `
+                <td><span class="tag" style="background:#f1f5f9; color:#334155; font-size:0.75rem;">${item.season || 'Seasonal'}</span></td>
+                <td><span style="font-size:0.8rem; color:#00838f; font-weight:600;"><i class="fa-solid fa-check-double"></i> ${pgCount} Pages &bull; ${linkCount} UTM Links</span></td>
+            `;
+        }
+
         const upDisabled = index === 0 ? 'disabled style="opacity:0.3; cursor:not-allowed;"' : '';
         const downDisabled = index === items.length - 1 ? 'disabled style="opacity:0.3; cursor:not-allowed;"' : '';
+
+        const editHandler = type === 'reviews'
+            ? `enterEditReview('${item.id}')`
+            : (type === 'whatson'
+                ? `enterEditWhatsOn('${item.id}')`
+                : (type === 'guides'
+                    ? `enterEditGuide('${item.id}')`
+                    : (type === 'theatres'
+                        ? `enterEditTheatre('${item.id}')`
+                        : `enterEditNews('${item.id}')`)));
 
         tableHtml += `
             <tr class="draggable-row" draggable="true" data-type="${type}" data-index="${index}">
@@ -2710,6 +3854,7 @@ function renderDraggableTable(type, containerId, items) {
                     </td>
                     <td>${item.expiryDate || '<span style="color:#aaa;">No Expiry</span>'}</td>
                 ` : ''}
+                ${guidesMetaHtml}
                 ${type === 'theatres' ? `
                     <td>
                         <input type="text" value="${(item.location || '').replace(/"/g, '&quot;')}" list="th-location-datalist" title="Change city/location group and press Enter or click away" onchange="changeTheatreLocationInline('${item.id}', this.value)" style="width:100%; padding:6px 10px; font-size:0.84rem; border:1px solid #cbd5e1; border-radius:6px; background:#f8fafc; font-weight:600; color:#1e293b;">
@@ -2718,7 +3863,7 @@ function renderDraggableTable(type, containerId, items) {
                 ${newsMetaHtml}
                 <td>
                     <div style="display:flex; gap:6px;">
-                        <button type="button" class="btn-edit" onclick="${type === 'reviews' ? `enterEditReview('${item.id}')` : (type === 'whatson' ? `enterEditWhatsOn('${item.id}')` : (type === 'theatres' ? `enterEditTheatre('${item.id}')` : `enterEditNews('${item.id}')`))}"><i class="fa-solid fa-pen"></i> Edit</button>
+                        <button type="button" class="btn-edit" onclick="${editHandler}"><i class="fa-solid fa-pen"></i> Edit</button>
                         <button type="button" class="btn-delete" onclick="deleteItem('${type}', '${item.id}')"><i class="fa-solid fa-trash"></i> Delete</button>
                     </div>
                 </td>
@@ -2812,7 +3957,7 @@ function attachDragEventListeners(type) {
                 const [movedItem] = list.splice(draggedRowIndex, 1);
                 list.splice(targetIndex, 0, movedItem);
 
-                if (type === 'reviews' || type === 'news') {
+                if (type === 'reviews' || type === 'news' || type === 'guides') {
                     let publishedRank = 1;
                     let draftRank = 1000;
                     list.forEach((item, idx) => {
@@ -2842,8 +3987,31 @@ async function deleteItem(type, id) {
     const creds = getCredentials();
     const file = `data/${type}.json`;
     let data = await fetchJsonFile(creds.owner, creds.repo, creds.token, file);
+    const targetItem = data.find(item => item.id === id);
+
+    // If deleting a Family Guide, also delete its standalone HTML page, PDF file, cover image, and all WebP page images
+    if (type === 'guides' && targetItem) {
+        showToast('⏳ Removing Family Guide HTML, PDF & WebP page assets...', 'status-loading');
+        if (targetItem.slug) {
+            await deleteGitHubFile(creds.owner, creds.repo, creds.token, targetItem.slug, `Delete Family Guide HTML: ${targetItem.slug}`);
+        }
+        if (targetItem.pdfFile) {
+            await deleteGitHubFile(creds.owner, creds.repo, creds.token, targetItem.pdfFile, `Delete Family Guide PDF: ${targetItem.pdfFile}`);
+        }
+        if (targetItem.coverImage) {
+            await deleteGitHubFile(creds.owner, creds.repo, creds.token, `images/${targetItem.coverImage}`, `Delete Family Guide cover: ${targetItem.coverImage}`);
+        }
+        if (Array.isArray(targetItem.pageImages)) {
+            for (const pgImg of targetItem.pageImages) {
+                if (pgImg) {
+                    await deleteGitHubFile(creds.owner, creds.repo, creds.token, pgImg, `Delete Family Guide page image: ${pgImg}`);
+                }
+            }
+        }
+    }
+
     data = data.filter(item => item.id !== id);
-    if (type === 'reviews' || type === 'news') {
+    if (type === 'reviews' || type === 'news' || type === 'guides') {
         let publishedRank = 1;
         let draftRank = 1000;
         data.forEach((item, idx) => {
@@ -2858,30 +4026,91 @@ async function deleteItem(type, id) {
         data.forEach((item, idx) => item.rank = idx + 1);
     }
     
+    if ((type === 'reviews' || type === 'news') && targetItem && targetItem.slug) {
+        await deleteGitHubFile(creds.owner, creds.repo, creds.token, targetItem.slug, `Delete ${type} HTML: ${targetItem.slug}`).catch(() => {});
+    }
+
     await commitGitHubFile(creds.owner, creds.repo, creds.token, file, btoa(unescape(encodeURIComponent(JSON.stringify(data, null, 2)))), `Delete from ${type}`);
-    showToast('✅ Entry deleted successfully!', 'status-success');
+    if (type === 'reviews' || type === 'news' || type === 'guides') {
+        await syncRepositorySitemap(creds, { [type]: data });
+    }
+    showToast('✅ Entry deleted & sitemap.xml updated!', 'status-success');
     loadManagementDashboard();
 }
 
-/* --- 8. Nav Switchboard & GitHub Bridge --- */
-async function loadNavToggles() {
-    const creds = getCredentials();
-    if (!creds) return;
-    try {
-        const navData = await fetchJsonFile(creds.owner, creds.repo, creds.token, 'data/navigation.json');
-        currentCache.nav = navData.items || [];
-        const container = document.getElementById('nav-toggle-list');
-        if (!container) return;
-        container.innerHTML = currentCache.nav.map((item, idx) => `
-            <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 18px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
-                <div><strong>${item.title}</strong> <span style="font-size:0.8rem; color:#64748b;">(${item.url})</span></div>
-                <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-                    <input type="checkbox" id="nav-toggle-${idx}" ${item.enabled ? 'checked' : ''}>
-                    <span>Visible</span>
-                </label>
+/* --- 8. Nav Switchboard & GitHub Bridge (Order + Visibility) --- */
+function renderNavSwitchboardList() {
+    const container = document.getElementById('nav-toggle-list');
+    if (!container) return;
+    const items = currentCache.nav || [];
+    container.innerHTML = items.map((item, idx) => {
+        const upDisabled = idx === 0 ? 'disabled style="opacity:0.35; cursor:not-allowed;"' : '';
+        const downDisabled = idx === items.length - 1 ? 'disabled style="opacity:0.35; cursor:not-allowed;"' : '';
+        return `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 18px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; gap:12px;">
+            <div style="display:flex; align-items:center; gap:10px;">
+                <span class="rank-badge">#${idx + 1}</span>
+                <div style="display:flex; flex-direction:column; gap:2px;">
+                    <button type="button" onclick="moveNavSwitchboardItem(${idx}, -1)" title="Move Up in Navigation" ${upDisabled} style="background:#fff; border:1px solid #cbd5e1; border-radius:3px; padding:1px 6px; font-size:0.68rem; cursor:pointer;"><i class="fa-solid fa-chevron-up"></i></button>
+                    <button type="button" onclick="moveNavSwitchboardItem(${idx}, 1)" title="Move Down in Navigation" ${downDisabled} style="background:#fff; border:1px solid #cbd5e1; border-radius:3px; padding:1px 6px; font-size:0.68rem; cursor:pointer;"><i class="fa-solid fa-chevron-down"></i></button>
+                </div>
+                <div>
+                    <strong>${item.title}</strong>
+                    <span style="font-size:0.8rem; color:#64748b; margin-left:6px;">(${item.url})</span>
+                </div>
             </div>
-        `).join('');
-    } catch (e) {}
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600; font-size:0.9rem;">
+                <input type="checkbox" id="nav-toggle-${idx}" ${item.enabled ? 'checked' : ''} onchange="currentCache.nav[${idx}].enabled = this.checked;">
+                <span>Visible in Header</span>
+            </label>
+        </div>`;
+    }).join('');
+}
+
+function moveNavSwitchboardItem(index, direction) {
+    const items = currentCache.nav || [];
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= items.length) return;
+    const [moved] = items.splice(index, 1);
+    items.splice(targetIdx, 0, moved);
+    renderNavSwitchboardList();
+}
+window.moveNavSwitchboardItem = moveNavSwitchboardItem;
+
+async function loadNavToggles() {
+    let navData = null;
+    const owner = (localStorage.getItem('btmc_gh_owner') || '').trim();
+    const repo = (localStorage.getItem('btmc_gh_repo') || '').trim();
+    const token = (localStorage.getItem('btmc_gh_token') || '').trim();
+
+    if (owner && repo && token) {
+        try {
+            navData = await fetchJsonFile(owner, repo, token, 'data/navigation.json');
+        } catch (e) {}
+    }
+
+    if (!navData || !Array.isArray(navData.items)) {
+        try {
+            const res = await fetch(`data/navigation.json?_cb=${Date.now()}`, { cache: 'no-store' });
+            if (res.ok) navData = await res.json();
+        } catch (e) {}
+    }
+
+    let items = (navData && Array.isArray(navData.items)) ? navData.items : [];
+    // Ensure Family Guides is present in the switchboard even if remote repo hasn't synced it yet
+    if (items.length > 0 && !items.some(i => i.url === 'family-guides.html')) {
+        const whatsonIdx = items.findIndex(i => i.url === 'whats-on.html');
+        const insertAt = whatsonIdx >= 0 ? whatsonIdx + 1 : 2;
+        items.splice(insertAt, 0, {
+            id: 'nav_guides',
+            title: 'Family Guides',
+            url: 'family-guides.html',
+            enabled: true
+        });
+    }
+
+    currentCache.nav = items;
+    renderNavSwitchboardList();
 }
 
 async function saveNavToggles() {
@@ -2894,12 +4123,361 @@ async function saveNavToggles() {
     });
 
     try {
-        await commitGitHubFile(creds.owner, creds.repo, creds.token, 'data/navigation.json', btoa(unescape(encodeURIComponent(JSON.stringify({ items: currentCache.nav }, null, 2)))), 'Update Nav Toggles');
-        showToast('✅ Navigation switchboard updated!', 'status-success');
+        await commitGitHubFile(creds.owner, creds.repo, creds.token, 'data/navigation.json', btoa(unescape(encodeURIComponent(JSON.stringify({ items: currentCache.nav }, null, 2)))), 'Update Nav Switchboard Order & Toggles');
+        showToast('✅ Navigation order & visibility saved!', 'status-success');
     } catch (e) {
         showToast('❌ Failed to update navigation', 'status-error');
     }
 }
+
+/* --- 9. Consolidated Google Sheet & Apps Script Automation Helper (V3.7) --- */
+const CONSOLIDATED_GOOGLE_APPS_SCRIPT = `// --- BTMC Internal Comms & Automation Engine (V3.7 - Complete GDPR Purge, Farewell Email, DLP Ratings & Family Guides) ---
+const ADMIN_EMAIL = "Hello@behindthemagiccurtain.co.uk";
+
+function onFormSubmit(e) {
+  // 1. Fallback safety check for manual runs in the Apps Script editor
+  if (!e || !e.namedValues) {
+    console.warn("onFormSubmit triggered without an event object. Running mock test data.");
+    e = {
+      namedValues: {
+        'Parent Name & Email': ['Katy Rose Meaney (Hello@behindthemagiccurtain.co.uk)'],
+        'Mailing List Opt-In Status': ['Yes - Join Club'],
+        'Trip Diary Log & Sensory Ratings': ['General Website Footer Signup [SOURCE: FOOTER_CLUB]']
+      }
+    };
+  }
+
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const responses = e.namedValues;
+    const timestamp = new Date();
+
+    // 2. Resilient Field Extraction
+    const contactRaw = getNamedValue(responses, 'Name') || getNamedValue(responses, 'Email') || "Anonymous";
+    const optInRaw = getNamedValue(responses, 'Opt-In') || getNamedValue(responses, 'Mailing') || "Not Specified";
+    const payload = getNamedValue(responses, 'Diary') || getNamedValue(responses, 'Ratings') || getNamedValue(responses, 'Trip') || "No payload data";
+
+    // Parse "Name (email@domain.com)" format cleanly
+    let userName = contactRaw;
+    let userEmail = "";
+    const emailMatch = contactRaw.match(/\\(([^)]+)\\)/);
+    if (emailMatch && emailMatch[1].includes("@")) {
+      userEmail = emailMatch[1].trim().toLowerCase();
+      userName = contactRaw.replace(/\\([^)]+\\)/, "").trim();
+    } else if (contactRaw.includes("@")) {
+      userEmail = contactRaw.trim().toLowerCase();
+      userName = "Theatre Friend";
+    }
+
+    // =========================================================================
+    // 3. GDPR PURGE & UNSUBSCRIBE INTERCEPTOR (WITH FAREWELL EMAIL)
+    // =========================================================================
+    const isFullGdprPurge = optInRaw.includes("Delete All Data") || payload.includes("USER_GDPR_PURGE_REQUEST");
+    const isUnsubscribeRequest = isFullGdprPurge ||
+                                 optInRaw.includes("Unsubscribe") ||
+                                 payload.includes("USER_UNSUBSCRIBE_REQUEST");
+
+    if (isUnsubscribeRequest && userEmail !== "") {
+      let deletedCount = 0;
+
+      // Always scrub personal contact rows from Mailing_List and Form_responses
+      deletedCount += purgeEmailFromSheet(ss.getSheetByName("Mailing_List"), userEmail);
+      deletedCount += purgeEmailFromSheet(ss.getSheetByName("Form_responses") || ss.getSheetByName("Form Responses 1") || ss.getSheets()[0], userEmail);
+
+      // For a full GDPR Delete All Data request, also delete from Raw_DLP_Ratings.
+      // For an email-only Unsubscribe, anonymize the email column in Raw_DLP_Ratings so Community_Aggregates formulas keep their attraction counts/averages.
+      if (isFullGdprPurge) {
+        deletedCount += purgeEmailFromSheet(ss.getSheetByName("Raw_DLP_Ratings"), userEmail);
+      } else {
+        anonymizeEmailInRatingsSheet(ss.getSheetByName("Raw_DLP_Ratings"), userEmail);
+      }
+
+      // Send Automated Farewell & Confirmation Email to the User
+      const farewellSubject = "You have been unsubscribed | Behind the Magic Curtain";
+      const htmlFarewell = \`
+        <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #334155; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+          <div style="background: linear-gradient(135deg, #475569 0%, #1e293b 100%); padding: 25px 20px; text-align: center; color: #ffffff;">
+            <h1 style="margin: 0; font-size: 22px;">Behind the Magic Curtain</h1>
+            <p style="margin: 6px 0 0 0; color: #cbd5e1; font-size: 14px;">Automated Data & Privacy Confirmation</p>
+          </div>
+          <div style="padding: 25px; background-color: #ffffff; line-height: 1.6;">
+            <h2 style="color: #1e293b; margin-top: 0;">We're sorry to see you go!</h2>
+            <p>Hello,</p>
+            <p>This is an automated confirmation that your email address (<strong>\${userEmail}</strong>) has been permanently removed from our active mailing list and database.</p>
+            <p>In full compliance with UK GDPR, all personal records associated with this email address have been scrubbed from our storage sheets, and you will not receive any further newsletters from us.</p>
+            <div style="background-color: #f8fafc; border-left: 4px solid #bd2419; padding: 15px; margin: 20px 0; border-radius: 4px;">
+              <strong>Changed your mind?</strong><br>
+               Our door is always open! You can still browse all of our free West Midlands family guides, sensory theatre guides, and Disneyland Paris tools anytime at <a href="https://behindthemagiccurtain.co.uk" style="color: #005587; font-weight: bold;">behindthemagiccurtain.co.uk</a>, where you are welcome to re-subscribe whenever you like.
+            </div>
+            <p style="margin-top: 25px;">Wishing you and your family magical adventures ahead,<br><strong>Katy Rose Meaney</strong><br><span style="font-size: 13px; color: #64748b;">Editor, Behind the Magic Curtain</span></p>
+          </div>
+        </div>
+      \`;
+
+      try {
+        MailApp.sendEmail({
+          to: userEmail,
+          subject: farewellSubject,
+          htmlBody: htmlFarewell
+        });
+      } catch (farewellErr) {
+        console.warn("Could not send farewell email to user: " + farewellErr.toString());
+      }
+
+      // Send Admin Audit Confirmation
+      MailApp.sendEmail({
+        to: ADMIN_EMAIL,
+        subject: "🗑️ GDPR Unsubscribe & Purge Executed: " + userEmail,
+        body: \`An automated unsubscribe/data purge request was received for: \${userEmail}\\n\\nMode: \${isFullGdprPurge ? 'Full GDPR Data Purge (All Tabs)' : 'Email Unsubscribe (Ratings Anonymized)'}\\nAction Taken: Permanently deleted \${deletedCount} row(s) containing this email address across your database tabs, and sent a farewell confirmation email to the user.\\nTimestamp: \${timestamp}\`
+      });
+
+      return; // Stop execution here so we don't re-add them
+    }
+
+    // =========================================================================
+    // 4. PARSE & STORE DISNEYLAND PARIS RATINGS INTO Raw_DLP_Ratings
+    // =========================================================================
+    const isDlpRating = payload.includes("Ratings: {");
+    if (isDlpRating) {
+      let ratingsSheet = ss.getSheetByName("Raw_DLP_Ratings");
+      if (!ratingsSheet) {
+        ratingsSheet = ss.insertSheet("Raw_DLP_Ratings");
+        ratingsSheet.appendRow(["Timestamp", "User Email", "Attraction ID", "Attraction Name", "Speed", "Fear", "Noise", "Darkness"]);
+      }
+
+      try {
+        const jsonString = payload.split("Ratings: ")[1];
+        const ratingsData = JSON.parse(jsonString);
+
+        for (const [attrId, scores] of Object.entries(ratingsData)) {
+          const item = (typeof scores === 'object') ? scores : {};
+          ratingsSheet.appendRow([
+            timestamp,
+            userEmail || "anonymous",
+            attrId,
+            item.name || attrId,
+            item.speed || "",
+            item.fear || "",
+            item.noise || "",
+            item.dark || ""
+          ]);
+        }
+      } catch (parseErr) {
+        console.warn("Could not parse JSON ratings payload: " + parseErr);
+      }
+
+      // 5. INSTANT ADMIN EMAIL NOTIFICATION (ONLY FOR REAL DLP RATINGS)
+      const isEmptyRating = payload.includes("Ratings: {}");
+      if (!isEmptyRating) {
+        const adminSubject = "🎢 New DLP Sensory Rating Submitted (" + userName + ")";
+        const adminBody = \`New Disneyland Paris sensory ratings submitted on Behind the Magic Curtain:\\n\\n\` +
+                          \`From: \${contactRaw}\\n\` +
+                          \`Mailing List Status: \${optInRaw}\\n\` +
+                          \`Submission Details: \${payload}\\n\` +
+                          \`Timestamp: \${timestamp}\`;
+        MailApp.sendEmail(ADMIN_EMAIL, adminSubject, adminBody);
+      }
+    }
+
+    // =========================================================================
+    // 6. HANDLE MAILING LIST & AUTOMATED WELCOME EMAIL (FOOTER, DLP & FAMILY GUIDES)
+    // =========================================================================
+    const isOptedIn = optInRaw.toLowerCase().includes("opted in") || optInRaw.toLowerCase().includes("yes");
+    if (isOptedIn && userEmail !== "") {
+      let mailSheet = ss.getSheetByName("Mailing_List");
+      if (!mailSheet) {
+        mailSheet = ss.insertSheet("Mailing_List");
+        mailSheet.appendRow(["Timestamp", "Name", "Email Address", "Source / Status"]);
+      }
+
+      let sourceTag = optInRaw;
+      if (payload.includes("[SOURCE: FAMILY_GUIDES]")) {
+        sourceTag = "Family Guides (" + optInRaw + ")";
+      } else if (payload.includes("[SOURCE: FOOTER_CLUB]") || payload.includes("General Website Footer Signup")) {
+        sourceTag = "Footer Family Club (" + optInRaw + ")";
+      } else if (payload.includes("[SOURCE: DLP_COMMUNITY]")) {
+        sourceTag = "DLP Community Rater (" + optInRaw + ")";
+      }
+
+      // Deduplicate in Mailing_List: update existing row if email is already subscribed, otherwise append new row
+      const existingRows = mailSheet.getDataRange().getValues();
+      let foundExistingRowIndex = -1;
+      for (let r = 1; r < existingRows.length; r++) {
+        if (String(existingRows[r][2] || "").trim().toLowerCase() === userEmail) {
+          foundExistingRowIndex = r + 1;
+          break;
+        }
+      }
+
+      if (foundExistingRowIndex !== -1) {
+        mailSheet.getRange(foundExistingRowIndex, 1).setValue(timestamp);
+        if (userName && userName !== "Friend" && userName !== "Theatre Friend" && userName !== "Anonymous") {
+          mailSheet.getRange(foundExistingRowIndex, 2).setValue(userName);
+        }
+        const prevSource = String(mailSheet.getRange(foundExistingRowIndex, 4).getValue() || "");
+        if (!prevSource.includes(sourceTag)) {
+          mailSheet.getRange(foundExistingRowIndex, 4).setValue(prevSource ? (prevSource + " | " + sourceTag) : sourceTag);
+        }
+      } else {
+        mailSheet.appendRow([timestamp, userName, userEmail, sourceTag]);
+      }
+
+      // Send Branded HTML Welcome Email to the User (only on first signup so repeat guide downloads don't spam them)
+      if (foundExistingRowIndex === -1) {
+        const welcomeSubject = "Welcome to the BTMC Family Club! 🎭✨";
+        const htmlWelcome = \`
+          <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #334155; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+            <div style="background: linear-gradient(135deg, #005587 0%, #002244 100%); padding: 30px 20px; text-align: center; color: #ffffff;">
+              <h1 style="margin: 0; font-size: 24px;">Behind the Magic Curtain</h1>
+              <p style="margin: 8px 0 0 0; color: #ffd700; font-size: 15px;">Inclusive Family Theatre, West Midlands Family Guides & Sensory Days Out</p>
+            </div>
+            <div style="padding: 25px; background-color: #ffffff; line-height: 1.6;">
+              <h2 style="color: #005587; margin-top: 0;">Welcome to the Club, \${userName}! ✨</h2>
+              <p>Thank you so much for joining our neurodivergent and sensory-aware family community.</p>
+              <p>As a member of the BTMC Family Club, you'll be the first to receive:</p>
+              <ul style="padding-left: 20px;">
+                <li><strong>Quarterly West Midlands Family Guides:</strong> Interactive & downloadable planners for pantomimes, family days out, light trails, and free rainy-day rescues (<a href="https://behindthemagiccurtain.co.uk/family-guides.html" style="color: #00838f; font-weight: bold;">Read our latest Family Guide here</a>).</li>
+                <li><strong>Relaxed & Sensory Performance Alerts:</strong> Early notice when West Midlands theatres release accessible tickets.</li>
+                <li><strong>Parent Sensory Reviews:</strong> Honest breakdowns of noise, lighting, and strobe cues.</li>
+                <li><strong>Disneyland Paris Planning Tools:</strong> Free printable rides & parades sensory checklists (<a href="https://behindthemagiccurtain.co.uk/disneyland-paris.html" style="color: #00838f; font-weight: bold;">Explore DLP Toolkits</a>).</li>
+              </ul>
+              <p style="margin-top: 25px;">Warmest wishes,<br><strong>Katy Rose Meaney</strong><br><span style="font-size: 13px; color: #64748b;">Editor, Behind the Magic Curtain</span></p>
+              
+              <!-- GDPR Unsubscribe Footer -->
+              <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 30px 0 15px 0;">
+              <p style="font-size: 11px; color: #94a3b8; text-align: center; margin: 0;">
+                You received this email because you opted into the Behind the Magic Curtain Family Club.<br>
+                Want to change how you receive these emails or erase your data? 
+                <a href="https://behindthemagiccurtain.co.uk/unsubscribe.html?email=\${encodeURIComponent(userEmail)}" style="color: #00838f; text-decoration: underline;">Unsubscribe or Request GDPR Data Deletion here</a>.
+              </p>
+            </div>
+          </div>
+        \`;
+
+        MailApp.sendEmail({
+          to: userEmail,
+          subject: welcomeSubject,
+          htmlBody: htmlWelcome
+        });
+      }
+    }
+
+  } catch (error) {
+    MailApp.sendEmail(ADMIN_EMAIL, "⚠️ BTMC Script Error Alert", "Error in onFormSubmit: " + error.toString());
+  }
+}
+
+// --- HELPER 1: Scrub matching email rows from bottom to top ---
+function purgeEmailFromSheet(sheet, targetEmail) {
+  if (!sheet || !targetEmail) return 0;
+  const data = sheet.getDataRange().getValues();
+  let deleted = 0;
+  const cleanEmail = targetEmail.toLowerCase().trim();
+
+  // Loop backwards from last row to row 2 (preserving header row 1)
+  for (let i = data.length - 1; i >= 1; i--) {
+    const rowString = data[i].join(" ").toLowerCase();
+    if (rowString.includes(cleanEmail)) {
+      sheet.deleteRow(i + 1);
+      deleted++;
+    }
+  }
+  return deleted;
+}
+
+// --- HELPER 2: Anonymize email in Raw_DLP_Ratings so Community_Aggregates formulas stay intact ---
+function anonymizeEmailInRatingsSheet(sheet, targetEmail) {
+  if (!sheet || !targetEmail) return 0;
+  const data = sheet.getDataRange().getValues();
+  let anonymized = 0;
+  const cleanEmail = targetEmail.toLowerCase().trim();
+
+  for (let i = 1; i < data.length; i++) {
+    const cellEmail = String(data[i][1] || "").toLowerCase().trim();
+    if (cellEmail.includes(cleanEmail)) {
+      sheet.getRange(i + 1, 2).setValue("anonymous");
+      anonymized++;
+    }
+  }
+  return anonymized;
+}
+
+// --- HELPER 3: Case-Insensitive Partial Key Matcher ---
+function getNamedValue(namedValues, targetSubstring) {
+  const lowerTarget = targetSubstring.toLowerCase();
+  for (const key in namedValues) {
+    if (key.toLowerCase().includes(lowerTarget)) {
+      return namedValues[key][0] || "";
+    }
+  }
+  return "";
+}
+
+// --- WEEKLY DIGEST ROLLUP (Set Time-Driven Trigger for Weekly / Mondays) ---
+function sendWeeklySummary() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const rawSheet = ss.getSheetByName("Form_responses") || ss.getSheetByName("Form Responses 1") || ss.getSheets()[0];
+  const data = rawSheet.getDataRange().getValues();
+
+  const oneWeekAgo = new Date();
+  oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+
+  let dlpRatingCount = 0;
+  let footerSignupCount = 0;
+  let familyGuidesSignupCount = 0;
+  let mailingListAdditions = 0;
+
+  for (let i = 1; i < data.length; i++) {
+    const rowDate = new Date(data[i][0]);
+    if (rowDate >= oneWeekAgo) {
+      const optInStatus = String(data[i][1] || "");
+      const payloadString = String(data[i][3] || "");
+
+      if (payloadString.includes("Ratings: {") && !payloadString.includes("Ratings: {}")) {
+        dlpRatingCount++;
+      }
+      if (payloadString.includes("General Website Footer Signup") || payloadString.includes("[SOURCE: FOOTER_CLUB]")) {
+        footerSignupCount++;
+      }
+      if (payloadString.includes("[SOURCE: FAMILY_GUIDES]")) {
+        familyGuidesSignupCount++;
+      }
+      if (optInStatus.toLowerCase().includes("opted in") || optInStatus.toLowerCase().includes("yes")) {
+        mailingListAdditions++;
+      }
+    }
+  }
+
+  const subject = "📊 BTMC Weekly Activity Summary (" + (dlpRatingCount + mailingListAdditions) + " total interactions)";
+  const body = \`Hello Katy,\\n\\nHere is your Behind the Magic Curtain activity summary for the past 7 days:\\n\\n\` +
+               \`• New Disneyland Paris Sensory Rating Submissions: \${dlpRatingCount}\\n\` +
+               \`• New Family Guides Subscribers: \${familyGuidesSignupCount}\\n\` +
+               \`• New Website Footer Club Signups: \${footerSignupCount}\\n\` +
+               \`• Total New Mailing List Members Added: \${mailingListAdditions}\\n\\n\` +
+               \`View your live master database here:\\n\${ss.getUrl()}\\n\\n\` +
+               \`Have a magical week!\\nBTMC Automation Engine\`;
+
+  MailApp.sendEmail(ADMIN_EMAIL, subject, body);
+}`;
+
+function populateConsolidatedAppsScript() {
+    const el = document.getElementById('consolidated-apps-script-code');
+    if (el) el.value = CONSOLIDATED_GOOGLE_APPS_SCRIPT;
+}
+
+function copyConsolidatedAppsScript() {
+    navigator.clipboard.writeText(CONSOLIDATED_GOOGLE_APPS_SCRIPT).then(() => {
+        showToast('📋 Copied Google Apps Script to clipboard!', 'status-success');
+    }).catch(() => {
+        const el = document.getElementById('consolidated-apps-script-code');
+        if (el) {
+            el.select();
+            document.execCommand('copy');
+            showToast('📋 Copied Google Apps Script to clipboard!', 'status-success');
+        }
+    });
+}
+window.copyConsolidatedAppsScript = copyConsolidatedAppsScript;
 
 function getCredentials() {
     const owner = (localStorage.getItem('btmc_gh_owner') || '').trim();
@@ -2992,3 +4570,33 @@ async function commitGitHubFile(owner, repo, token, path, contentBase64, message
         throw new Error(`GitHub error: ${errDetail}`);
     }
 }
+
+async function deleteGitHubFile(owner, repo, token, path, message = 'Delete obsolete file') {
+    if (!path) return;
+    const url = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
+    try {
+        const bust = `_cb=${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+        const getRes = await fetch(`${url}?${bust}`, {
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Accept': 'application/vnd.github.v3+json'
+            }
+        });
+        if (!getRes.ok) return; // File already gone
+        const data = await getRes.json();
+        if (!data || !data.sha) return;
+
+        await fetch(url, {
+            method: 'DELETE',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json',
+                'Accept': 'application/vnd.github.v3+json'
+            },
+            body: JSON.stringify({ message, sha: data.sha })
+        });
+    } catch (e) {
+        console.warn(`Could not delete ${path}:`, e);
+    }
+}
+

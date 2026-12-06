@@ -1,9 +1,28 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>All Reviews | Behind the Magic Curtain</title>
+    <title>Family Theatre Reviews & Neurodiverse Sensory Ratings | Behind the Magic Curtain</title>
+    <meta name="description" content="Honest family theatre reviews and neurodivergent sensory guides across the West Midlands and UK, with parent tips for ADHD, Autism, PDA, and sensory-sensitive children.">
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+    <link rel="canonical" href="https://behindthemagiccurtain.co.uk/reviews.html">
+
+    <!-- OpenGraph / Social Meta Tags -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Behind the Magic Curtain">
+    <meta property="og:locale" content="en_GB">
+    <meta property="og:url" content="https://behindthemagiccurtain.co.uk/reviews.html">
+    <meta property="og:title" content="Family Theatre Reviews & Neurodiverse Sensory Ratings | Behind the Magic Curtain">
+    <meta property="og:description" content="Honest family theatre reviews and neurodivergent sensory guides across the West Midlands and UK, with parent tips for ADHD, Autism, PDA, and sensory-sensitive children.">
+    <meta property="og:image" content="https://behindthemagiccurtain.co.uk/images/madagascar-review.jpg">
+
+    <!-- Twitter Card Meta Tags -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Family Theatre Reviews & Neurodiverse Sensory Ratings | Behind the Magic Curtain">
+    <meta name="twitter:description" content="Honest family theatre reviews and neurodivergent sensory guides across the West Midlands and UK, with parent tips for ADHD, Autism, PDA, and sensory-sensitive children.">
+    <meta name="twitter:image" content="https://behindthemagiccurtain.co.uk/images/madagascar-review.jpg">
+
     <!-- BTMC Favicons -->
  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
@@ -18,22 +37,16 @@
  <link rel="stylesheet" href="style.css">
  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
-    <meta name="description" content="Explore family-friendly theatre reviews across the UK, featuring parent guides, age recommendations, ADHD-friendly tips, and sensory notes.">
-
-    <!-- OpenGraph / Social Sharing Meta Tags -->
-    <meta property="og:type" content="website">
-    <meta property="og:title" content="All Reviews | Behind the Magic Curtain">
-    <meta property="og:description" content="Explore family-friendly theatre reviews across the UK with parent tips, age guides, ADHD notes, and sensory advice.">
-    <meta property="og:image" content="images/madagascar-review.jpg">
-
     <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Poppins:wght@400;600&family=Raleway:wght@500;700;800&display=swap" rel="stylesheet">
+    
+    
+    
     
     <!-- Stylesheets & Icons -->
-    <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <script type="application/ld+json">
+    {"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","@id":"https://behindthemagiccurtain.co.uk/reviews.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://behindthemagiccurtain.co.uk/"},{"@type":"ListItem","position":2,"name":"Reviews","item":"https://behindthemagiccurtain.co.uk/reviews.html"}]},{"@type":"CollectionPage","@id":"https://behindthemagiccurtain.co.uk/reviews.html#webpage","url":"https://behindthemagiccurtain.co.uk/reviews.html","name":"Family Theatre Reviews & Neurodiverse Sensory Ratings","description":"Honest family theatre reviews and neurodivergent sensory guides across the West Midlands and UK.","inLanguage":"en-GB","isPartOf":{"@id":"https://behindthemagiccurtain.co.uk/#website"}}]}
+    </script>
+
 </head>
 <body>
 
@@ -50,9 +63,12 @@
                 <ul>
                     <li><a href="index.html">Home</a></li>
                     <li><a href="whats-on.html">What's On</a></li>
+                    <li><a href="family-guides.html">Family Guides</a></li>
                     <li><a href="theatre-guide.html">Theatre Guide</a></li>
                     <li><a href="tips-for-parents.html">Tips for Parents</a></li>
                     <li><a href="reviews.html" class="active">Reviews</a></li>
+                    <li><a href="news.html">News</a></li>
+                    <li><a href="pantomime.html">Panto Guide</a></li>
                 </ul>
             </nav>
         </div>
@@ -152,6 +168,18 @@
                         </div>
                     </article>
 
+                </div>
+
+                <!-- Progressive Disclosure: View More Reviews Footer (9 visible initially) -->
+                <div id="reviews-pagination-wrap" style="text-align: center; margin-top: 40px; margin-bottom: 20px;">
+                    <button type="button" id="reviews-view-more-btn" class="btn btn-primary" style="padding: 12px 32px; font-size: 0.95rem; font-weight: 700; border-radius: 50px; display: none; align-items: center; gap: 10px; box-shadow: var(--shadow-md); transition: all 0.25s ease;">
+                        <i class="fa-solid fa-chevron-down"></i>
+                        <span>View More Reviews</span>
+                        <span id="reviews-more-counter" style="background: rgba(255,255,255,0.25); padding: 2px 8px; border-radius: 12px; font-size: 0.8rem; font-weight: 700;"></span>
+                    </button>
+                    <p id="reviews-end-msg" style="display: none; color: var(--color-text-light); font-size: 0.92rem; font-weight: 600; margin-top: 10px;">
+                        <i class="fa-solid fa-circle-check" style="color: var(--color-accent); margin-right: 6px;"></i> You've caught up with all our latest reviews!
+                    </p>
                 </div>
             </div>
         </section>

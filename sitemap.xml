@@ -1,56 +1,65 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <!-- Core Pages -->
   <url>
     <loc>https://behindthemagiccurtain.co.uk/</loc>
-    <lastmod>2026-08-27</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://behindthemagiccurtain.co.uk/whats-on.html</loc>
-    <lastmod>2026-08-27</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://behindthemagiccurtain.co.uk/family-guides.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://behindthemagiccurtain.co.uk/reviews.html</loc>
-    <lastmod>2026-08-27</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://behindthemagiccurtain.co.uk/news.html</loc>
-    <lastmod>2026-08-27</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://behindthemagiccurtain.co.uk/theatre-guide.html</loc>
-    <lastmod>2026-08-27</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/tips-for-parents.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/pantomime.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://behindthemagiccurtain.co.uk/disneyland-paris.html</loc>
     <lastmod>2026-08-27</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+    <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://behindthemagiccurtain.co.uk/tips-for-parents.html</loc>
+    <loc>https://behindthemagiccurtain.co.uk/dlp-pre-arrival-checklist.html</loc>
     <lastmod>2026-08-27</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
+    <priority>0.6</priority>
   </url>
-  <url>
-    <loc>https://behindthemagiccurtain.co.uk/pantomime.html</loc>
-    <lastmod>2026-08-27</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-
-  <!-- Disneyland Paris Utility Tools -->
   <url>
     <loc>https://behindthemagiccurtain.co.uk/dlp-rides-checklist.html</loc>
     <lastmod>2026-08-27</lastmod>
@@ -63,12 +72,190 @@
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
-
-  <!-- Privacy & Compliance -->
   <url>
-    <loc>https://behindthemagiccurtain.co.uk/unsubscribe.html</loc>
+    <loc>https://behindthemagiccurtain.co.uk/privacy.html</loc>
     <lastmod>2026-08-27</lastmod>
     <changefreq>yearly</changefreq>
-    <priority>0.3</priority>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/the-ultimate-midlands-festive-guide-2026.html</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/guides/The-Ultimate-Midlands-Festive-Guide-2026.pdf</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/treasure-island-wolverhampton-grand-theatre.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/robin-hood-lichfield-garrick-2026.html</loc>
+    <lastmod>2026-11-27</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/peter-pan-the-rep.html</loc>
+    <lastmod>2026-11-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/the-snowman-at-birmingham-rep.html</loc>
+    <lastmod>2026-11-01</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/jersey-boys-uk-tour.html</loc>
+    <lastmod>2026-11-04</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/paranormal-activity-stage-show.html</loc>
+    <lastmod>2026-10-28</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/burlesque-the-musical.html</loc>
+    <lastmod>2026-10-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/dog-man-the-musical.html</loc>
+    <lastmod>2026-11-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/sweeney-todd-birmingham-rep-review.html</loc>
+    <lastmod>2026-11-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/planet-omar.html</loc>
+    <lastmod>2026-11-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/the-boy-at-the-back-of-the-class.html</loc>
+    <lastmod>2026-11-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/madagascar-the-musical.html</loc>
+    <lastmod>2026-11-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/black-power-desk.html</loc>
+    <lastmod>2026-11-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/best-early-years-festive-shows-midlands-2026.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/midlands-pantomime-guide-2026.html</loc>
+    <lastmod>2026-12-02</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/affordable-childrens-shows-stafford-gatehouse-2026.html</loc>
+    <lastmod>2026-10-20</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/sleeping-beauty-birmingham-hippodrome-launch.html</loc>
+    <lastmod>2026-10-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/uk-theatre-awards-2026-nominations.html</loc>
+    <lastmod>2026-09-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/birmingham-rep-peter-pan-full-casting.html</loc>
+    <lastmod>2026-09-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/fabric-this-is-dance-autumn-season.html</loc>
+    <lastmod>2026-09-11</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/thousand-splendid-suns-uk-tour-2027.html</loc>
+    <lastmod>2026-09-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/lichfield-garrick-robin-hood-cast-2026.html</loc>
+    <lastmod>2026-09-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/sylvia-rehearsal-images-uk-tour-2026.html</loc>
+    <lastmod>2026-09-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/creative-burntwood-project-year-two.html</loc>
+    <lastmod>2026-08-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/birmingham-royal-ballet-swan-lake-hippodrome.html</loc>
+    <lastmod>2026-08-28</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/sweeney-todd-birmingham-rep-box-office-record.html</loc>
+    <lastmod>2026-08-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/london-theatre-week-discounts-offers-guide.html</loc>
+    <lastmod>2026-08-28</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://behindthemagiccurtain.co.uk/behind-the-magic-curtain-relaunches.html</loc>
+    <lastmod>2026-08-28</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
   </url>
 </urlset>

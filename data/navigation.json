@@ -13,6 +13,12 @@
       "enabled": true
     },
     {
+      "id": "nav_guides",
+      "title": "Family Guides",
+      "url": "family-guides.html",
+      "enabled": true
+    },
+    {
       "id": "nav_theatres",
       "title": "Theatre Guide",
       "url": "theatre-guide.html",

@@ -1,9 +1,28 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Disneyland Paris: Shows, Parades & Seasonal Entertainment Guide | Behind the Magic Curtain</title>
+    <title>Disneyland Paris: Shows, Parades & Sensory Entertainment Guide | Behind the Magic Curtain</title>
+    <meta name="description" content="Complete family guide and interactive checklist for Disneyland Paris stage shows, parades, nighttime fireworks, and accessible viewing areas.">
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+    <link rel="canonical" href="https://behindthemagiccurtain.co.uk/dlp-shows-guide.html">
+
+    <!-- OpenGraph / Social Meta Tags -->
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Behind the Magic Curtain">
+    <meta property="og:locale" content="en_GB">
+    <meta property="og:url" content="https://behindthemagiccurtain.co.uk/dlp-shows-guide.html">
+    <meta property="og:title" content="Disneyland Paris: Shows, Parades & Sensory Entertainment Guide | Behind the Magic Curtain">
+    <meta property="og:description" content="Complete family guide and interactive checklist for Disneyland Paris stage shows, parades, nighttime fireworks, and accessible viewing areas.">
+    <meta property="og:image" content="https://behindthemagiccurtain.co.uk/images/dlp-castle.webp">
+
+    <!-- Twitter Card Meta Tags -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Disneyland Paris: Shows, Parades & Sensory Entertainment Guide | Behind the Magic Curtain">
+    <meta name="twitter:description" content="Complete family guide and interactive checklist for Disneyland Paris stage shows, parades, nighttime fireworks, and accessible viewing areas.">
+    <meta name="twitter:image" content="https://behindthemagiccurtain.co.uk/images/dlp-castle.webp">
+
     <!-- BTMC Favicons -->
  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
@@ -17,8 +36,6 @@
  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Poppins:wght@400;500;600;700&family=Raleway:wght@500;700;800&display=swap" rel="stylesheet">
  <link rel="stylesheet" href="style.css">
  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <meta name="description" content="Complete family guide to Disneyland Paris stage shows, parades, drone spectaculars, Halloween specials, and Disney Enchanted Christmas entertainment.">
-
     <style>
         :root {
             --primary: #005587;
@@ -243,13 +260,18 @@
             * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         }
     </style>
+    <script type="application/ld+json">
+    {"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","@id":"https://behindthemagiccurtain.co.uk/dlp-shows-guide.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://behindthemagiccurtain.co.uk/"},{"@type":"ListItem","position":2,"name":"Disneyland Paris","item":"https://behindthemagiccurtain.co.uk/disneyland-paris.html"},{"@type":"ListItem","position":3,"name":"Shows & Parades Guide","item":"https://behindthemagiccurtain.co.uk/dlp-shows-guide.html"}]},{"@type":"WebPage","@id":"https://behindthemagiccurtain.co.uk/dlp-shows-guide.html#webpage","url":"https://behindthemagiccurtain.co.uk/dlp-shows-guide.html","name":"Disneyland Paris: Shows, Parades & Sensory Entertainment Guide","description":"Interactive guide to Disneyland Paris stage shows, parades, nighttime spectaculars, and sensory viewing strategies.","inLanguage":"en-GB"}]}
+    </script>
+
 </head>
 <body>
 
     <div class="page-wrap">
         
         <div class="action-bar">
-            <button class="btn" onclick="window.print()">🖨️ Print Shows Guide (or Save as PDF)</button>
+            <button type="button" class="btn" onclick="downloadGuidePdf('guides/Disneyland-Paris-Shows-Parades-Planner.pdf', 'Disneyland-Paris-Shows-Parades-Planner.pdf', this)"><i class="fa-solid fa-file-arrow-down"></i> Download Free PDF</button>
+            <button type="button" class="btn" style="background-color:#00838f;" onclick="window.print()">🖨️ Print Shows Guide</button>
             <a href="dlp-rides-checklist.html" class="btn btn-secondary">🎢 View Rides Checklist</a>
             <a href="disneyland-paris.html" class="btn btn-secondary">← Back to Main Hub</a>
         </div>
@@ -583,5 +605,6 @@
 
     </div>
 
+    <script src="script.js"></script>
 </body>
 </html>

@@ -20,7 +20,8 @@
         issueTag: "Monthly Family Stage Edition",
         introNote: "Welcome to this edition of Behind the Magic Curtain! Whether you are planning your family's first theatre trip, looking for sensory-adapted or relaxed performances, or planning a magical getaway to Disneyland Paris, here is our handpicked selection of stage reviews, booking highlights, and practical accessibility insights.",
         activePreset: "digest",
-        componentOrder: ["reviews", "whatson", "theatres", "news", "disneyland", "callout"],
+        componentOrder: ["guides", "reviews", "whatson", "theatres", "news", "disneyland", "callout"],
+        selectedGuides: [],
         selectedReviews: [],
         heroReviewId: null,
         selectedWhatson: [],
@@ -39,6 +40,7 @@
 
     let state = JSON.parse(JSON.stringify(defaultState));
     let dataCache = {
+        guides: [],
         reviews: [],
         whatson: [],
         theatres: [],
@@ -99,16 +101,24 @@
     async function loadAllData() {
         // If currentCache already populated in admin.js, borrow it
         if (window.currentCache && window.currentCache.reviews && window.currentCache.reviews.length > 0) {
+            dataCache.guides = window.currentCache.guides || [];
             dataCache.reviews = window.currentCache.reviews;
             dataCache.whatson = window.currentCache.whatson || [];
             dataCache.theatres = window.currentCache.theatres || [];
             dataCache.news = window.currentCache.news || [];
             dataCache.disneyland = window.currentCache.disneyland || [];
+            if (dataCache.guides.length === 0) {
+                try {
+                    const gRes = await fetch('data/guides.json');
+                    if (gRes.ok) dataCache.guides = await gRes.json();
+                } catch (e) {}
+            }
             return;
         }
 
         try {
-            const [revs, wo, th, nw, dlp] = await Promise.all([
+            const [gds, revs, wo, th, nw, dlp] = await Promise.all([
+                fetch('data/guides.json').then(r => r.ok ? r.json() : []).catch(() => []),
                 fetch('data/reviews.json').then(r => r.ok ? r.json() : []).catch(() => []),
                 fetch('data/whatson.json').then(r => r.ok ? r.json() : []).catch(() => []),
                 fetch('data/theatres.json').then(r => r.ok ? r.json() : []).catch(() => []),
@@ -116,6 +126,7 @@
                 fetch('data/disneyland.json').then(r => r.ok ? r.json() : []).catch(() => [])
             ]);
 
+            dataCache.guides = (gds || []).sort((a,b) => (Number(a.rank)||0) - (Number(b.rank)||0));
             dataCache.reviews = (revs || []).sort((a,b) => (Number(a.rank)||0) - (Number(b.rank)||0));
             dataCache.whatson = (wo || []).sort((a,b) => (Number(a.rank)||0) - (Number(b.rank)||0));
             dataCache.theatres = (th || []).sort((a,b) => (Number(a.rank)||0) - (Number(b.rank)||0));
@@ -128,6 +139,7 @@
 
     // --- Component Metadata ---
     const COMPONENT_META = {
+        guides: { label: 'Family Guides', icon: 'fa-solid fa-book-open-reader' },
         reviews: { label: 'Stage Reviews', icon: 'fa-solid fa-star' },
         whatson: { label: "What's On Stage", icon: 'fa-solid fa-calendar-days' },
         theatres: { label: 'Theatre Venues', icon: 'fa-solid fa-landmark' },
@@ -136,9 +148,10 @@
         callout: { label: 'Highlighted Callout Banner', icon: 'fa-solid fa-bullhorn' }
     };
 
-    const ALL_COMPONENTS = ['reviews', 'whatson', 'theatres', 'news', 'disneyland', 'callout'];
+    const ALL_COMPONENTS = ['guides', 'reviews', 'whatson', 'theatres', 'news', 'disneyland', 'callout'];
 
     function hasComponentContent(key) {
+        if (key === 'guides') return Array.isArray(state.selectedGuides) && state.selectedGuides.length > 0;
         if (key === 'reviews') return Array.isArray(state.selectedReviews) && state.selectedReviews.length > 0;
         if (key === 'whatson') return Array.isArray(state.selectedWhatson) && state.selectedWhatson.length > 0;
         if (key === 'theatres') return Array.isArray(state.selectedTheatres) && state.selectedTheatres.length > 0;
@@ -241,7 +254,7 @@
         const nav = document.getElementById('nl-tab-nav');
         if (!nav) return;
         const activeOrder = (Array.isArray(state.componentOrder) ? state.componentOrder : []).filter(k => k !== 'callout');
-        const allPickerTabs = ['reviews', 'whatson', 'theatres', 'news', 'disneyland'];
+        const allPickerTabs = ['guides', 'reviews', 'whatson', 'theatres', 'news', 'disneyland'];
         const fullTabOrder = [...activeOrder, ...allPickerTabs.filter(k => !activeOrder.includes(k))];
 
         fullTabOrder.forEach(key => {
@@ -287,7 +300,10 @@
             const isLast = index === state.componentOrder.length - 1;
 
             let tagText = '';
-            if (key === 'reviews') {
+            if (key === 'guides') {
+                const count = (state.selectedGuides || []).length;
+                tagText = `${count} ${count === 1 ? 'family guide' : 'family guides'}`;
+            } else if (key === 'reviews') {
                 const count = state.selectedReviews.length;
                 tagText = `${count} ${count === 1 ? 'review' : 'reviews'}${state.heroReviewId ? ' • Hero set' : ''}`;
             } else if (key === 'whatson') {
@@ -369,11 +385,53 @@
 
     // --- Render Component Pickers ---
     function populateAllPickers() {
+        renderGuidesPicker();
         renderReviewsPicker();
         renderWhatsOnPicker();
         renderTheatresPicker();
         renderNewsPicker();
         renderDisneylandPicker();
+    }
+
+    function renderGuidesPicker(filter = '') {
+        const container = document.getElementById('nl-guides-list');
+        if (!container) return;
+
+        const filtered = (dataCache.guides || []).filter(g =>
+            !filter || `${g.title} ${g.subtitle || ''} ${g.season || ''} ${g.region || ''} ${g.standfirst || ''}`.toLowerCase().includes(filter.toLowerCase())
+        );
+
+        if (filtered.length === 0) {
+            container.innerHTML = `<div class="nl-empty-state"><i class="fa-solid fa-magnifying-glass"></i> No family guides match your filter.</div>`;
+            return;
+        }
+
+        container.innerHTML = filtered.map(item => {
+            const isChecked = (state.selectedGuides || []).includes(item.id);
+            return `
+                <div class="nl-item-card ${isChecked ? 'selected' : ''}" data-id="${item.id}">
+                    <div class="nl-item-drag-handle"><i class="fa-solid fa-book-open-reader" style="color:var(--color-primary);"></i></div>
+                    <img src="${item.coverImage ? `images/${item.coverImage}` : 'images/festive-guide-2026-cover.webp'}" class="nl-item-thumb" alt="${escapeHtml(item.title)}">
+                    <div class="nl-item-info">
+                        <div class="nl-item-title-row">
+                            <strong>${escapeHtml(item.title)}</strong>
+                            <span class="nl-meta-pill age">${escapeHtml(item.season || 'Seasonal Guide')}</span>
+                        </div>
+                        <div class="nl-item-meta">
+                            <span><i class="fa-solid fa-location-dot"></i> ${escapeHtml(item.region || 'West Midlands')}</span>
+                            <span><i class="fa-solid fa-file-pdf"></i> ${item.pageCount || 16} Pages • Free Reader &amp; PDF</span>
+                        </div>
+                        <p class="nl-item-desc">${escapeHtml(item.standfirst || item.subtitle || '')}</p>
+                    </div>
+                    <div class="nl-item-actions">
+                        <label class="nl-check-wrap">
+                            <input type="checkbox" onchange="toggleItemSelection('guides', '${item.id}', this.checked)" ${isChecked ? 'checked' : ''}>
+                            <span class="nl-check-label">Include</span>
+                        </label>
+                    </div>
+                </div>
+            `;
+        }).join('');
     }
 
     function renderReviewsPicker(filter = '') {
@@ -596,10 +654,13 @@
 
     // --- Selection Toggles & Helpers ---
     window.toggleItemSelection = function (type, id, checked) {
-        const prop = type === 'reviews' ? 'selectedReviews' :
+        const prop = type === 'guides' ? 'selectedGuides' :
+                     type === 'reviews' ? 'selectedReviews' :
                      type === 'whatson' ? 'selectedWhatson' :
                      type === 'theatres' ? 'selectedTheatres' :
                      type === 'news' ? 'selectedNews' : 'selectedDisneyland';
+
+        if (!Array.isArray(state[prop])) state[prop] = [];
 
         if (checked) {
             if (!state[prop].includes(id)) state[prop].push(id);
@@ -637,7 +698,8 @@
     };
 
     window.filterPicker = function (type, query) {
-        if (type === 'reviews') renderReviewsPicker(query);
+        if (type === 'guides') renderGuidesPicker(query);
+        else if (type === 'reviews') renderReviewsPicker(query);
         else if (type === 'whatson') renderWhatsOnPicker(query);
         else if (type === 'theatres') renderTheatresPicker(query);
         else if (type === 'news') renderNewsPicker(query);
@@ -659,6 +721,7 @@
             const el = document.getElementById(id);
             if (el) el.textContent = count;
         };
+        setBadge('badge-count-guides', (state.selectedGuides || []).length);
         setBadge('badge-count-reviews', state.selectedReviews.length);
         setBadge('badge-count-whatson', state.selectedWhatson.length);
         setBadge('badge-count-theatres', state.selectedTheatres.length);
@@ -671,18 +734,19 @@
         state.activePreset = presetName;
 
         if (presetName === 'digest') {
-            state.componentOrder = ['reviews', 'whatson', 'theatres', 'news', 'disneyland', 'callout'];
-            state.subject = "✨ Behind the Magic Curtain: New Stage Reviews, What's On & Sensory Guides";
-            state.preheader = "Discover our top rated family shows, upcoming West End & regional dates, and sensory guides.";
-            state.issueTag = "Monthly Family Stage Round-Up";
-            state.introNote = "Welcome to this month's roundup of stage adventures across the UK! From West End spectacles to local touring productions, we've reviewed the performances, detailed accessibility notes, and mapped out what to book next.";
-            state.closingNote = "Have you caught a show recently? Reply directly to this email and let us know your thoughts so we can share family feedback with the community.";
+            state.componentOrder = ['guides', 'reviews', 'whatson', 'theatres', 'news', 'disneyland', 'callout'];
+            state.subject = "✨ Behind the Magic Curtain: New Midlands Family Guides, Stage Reviews & What's On";
+            state.preheader = "Discover our free West Midlands family guides, top-rated shows, upcoming dates, and sensory insights.";
+            state.issueTag = "Monthly Family Stage & Guides Round-Up";
+            state.introNote = "Welcome to this month's roundup of stage adventures and family days out across the West Midlands and UK! Read or download our latest free seasonal Family Guide, explore our newest show reviews, and check out what's booking now.";
+            state.closingNote = "Have you caught a show or used our Midlands Family Guide recently? Reply directly to this email and let us know your thoughts so we can share family feedback with the community.";
             state.showCallout = true;
             state.calloutTitle = "Planning a Theatre Trip with Neurodivergent Children?";
             state.calloutText = "Visit our complete website directory for detailed sensory breakdowns, ear-defender tips, and venue accessibility ratings across the UK.";
             state.calloutBtnText = "Explore Sensory Guides";
             state.calloutBtnUrl = `${state.baseUrl}/reviews.html`;
 
+            state.selectedGuides = (dataCache.guides || []).slice(0, 1).map(g => g.id);
             state.selectedReviews = dataCache.reviews.slice(0, 2).map(r => r.id);
             state.heroReviewId = state.selectedReviews[0] || null;
             state.selectedWhatson = dataCache.whatson.slice(0, 3).map(w => w.id);
@@ -748,7 +812,8 @@
             state.selectedWhatson = [];
             state.selectedTheatres = [];
         } else if (presetName === 'clear') {
-            state.componentOrder = ['reviews', 'whatson', 'theatres', 'news', 'disneyland', 'callout'];
+            state.componentOrder = ['guides', 'reviews', 'whatson', 'theatres', 'news', 'disneyland', 'callout'];
+            state.selectedGuides = [];
             state.selectedReviews = [];
             state.heroReviewId = null;
             state.selectedWhatson = [];
@@ -1326,8 +1391,79 @@
             `;
         }
 
+        // 5B. Compile Selected Family Guides HTML
+        let guidesHtml = '';
+        if (Array.isArray(state.selectedGuides) && state.selectedGuides.length > 0) {
+            const gItems = state.selectedGuides.map(id => (dataCache.guides || []).find(g => g.id === id)).filter(Boolean);
+            const cardsHtml = gItems.map(item => {
+                const imgUrl = item.coverImage ? `${base}/images/${item.coverImage}` : `${base}/images/festive-guide-2026-cover.webp`;
+                const readerUrl = `${base}/family-guides.html?open=${encodeURIComponent(item.id)}`;
+                const pdfUrl = `${base}/${item.pdfFile}`;
+                return `
+                <tr>
+                    <td style="padding: 0 0 16px 0;">
+                        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #ffffff; border: 2px solid ${theme.accent}; border-radius: 10px; padding: 18px;">
+                            <tr>
+                                <td width="120" valign="top" style="padding-right: 16px;">
+                                    <a href="${readerUrl}" target="_blank">
+                                        <img src="${imgUrl}" alt="${escapeHtml(item.title)}" width="120" style="width: 120px; height: auto; border-radius: 6px; display: block; border: 1px solid #e2e8f0;" />
+                                    </a>
+                                </td>
+                                <td valign="top">
+                                    <span style="display:inline-block; padding:3px 8px; font-size:10px; font-weight:bold; color:#0f766e; background-color:#ccfbf1; border-radius:4px; margin-bottom:6px;">${escapeHtml(item.season || 'Free Family Guide')} • ${escapeHtml(item.region || 'West Midlands')}</span>
+                                    <h3 style="margin: 0 0 4px 0; font-size: 18px; font-weight: bold; color: ${theme.textPrimary}; line-height: 1.3;">
+                                        <a href="${readerUrl}" target="_blank" style="color: ${theme.textPrimary}; text-decoration: none;">${escapeHtml(item.title)}</a>
+                                    </h3>
+                                    ${item.subtitle ? `<p style="margin: 0 0 8px 0; font-size: 13px; font-weight: 600; color: ${theme.primary};">${escapeHtml(item.subtitle)}</p>` : ''}
+                                    <p style="margin: 0 0 12px 0; font-size: 13px; line-height: 1.55; color: ${theme.textMuted};">
+                                        ${escapeHtml(item.standfirst || '')}
+                                    </p>
+                                    <table cellpadding="0" cellspacing="0" border="0">
+                                        <tr>
+                                            <td align="center" style="border-radius: 5px; background-color: ${theme.primary};">
+                                                <a href="${readerUrl}" target="_blank" style="display: inline-block; padding: 9px 16px; font-size: 12px; font-weight: bold; color: #ffffff; text-decoration: none; border-radius: 5px;">
+                                                    Read Interactive Guide &rarr;
+                                                </a>
+                                            </td>
+                                            <td width="10"></td>
+                                            <td align="center" style="border-radius: 5px; background-color: ${theme.accent};">
+                                                <a href="${pdfUrl}" target="_blank" style="display: inline-block; padding: 9px 14px; font-size: 12px; font-weight: bold; color: #ffffff; text-decoration: none; border-radius: 5px;">
+                                                    Download Free PDF
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>`;
+            }).join('');
+
+            guidesHtml = `
+            <!-- FAMILY GUIDES SECTION -->
+            <tr>
+                <td style="padding: 18px 20px 8px 20px;">
+                    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-bottom: 2px solid ${theme.primary}; margin-bottom: 18px;">
+                        <tr>
+                            <td style="padding-bottom: 8px; font-family: 'Poppins', -apple-system, sans-serif; font-size: 16px; font-weight: 800; color: ${theme.primary}; text-transform: uppercase; letter-spacing: 0.5px;">
+                                📖 West Midlands Family Guides &amp; Days Out
+                            </td>
+                            <td align="right" style="padding-bottom: 8px;">
+                                <a href="${base}/family-guides.html" target="_blank" style="font-size: 12px; font-weight: bold; color: ${theme.accent}; text-decoration: none;">All Guides &rarr;</a>
+                            </td>
+                        </tr>
+                    </table>
+                    <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                        ${cardsHtml}
+                    </table>
+                </td>
+            </tr>`;
+        }
+
         // Assemble dynamic content sections in prioritized component order
         const sectionMap = {
+            guides: guidesHtml,
             reviews: reviewsHtml,
             whatson: whatsonHtml,
             theatres: theatresHtml,
@@ -1338,7 +1474,7 @@
 
         const activeOrder = (Array.isArray(state.componentOrder) && state.componentOrder.length > 0)
             ? state.componentOrder
-            : ['reviews', 'whatson', 'theatres', 'news', 'disneyland', 'callout'];
+            : ['guides', 'reviews', 'whatson', 'theatres', 'news', 'disneyland', 'callout'];
 
         const dynamicSectionsHtml = activeOrder
             .map(key => sectionMap[key] || '')
