@@ -2699,7 +2699,7 @@ function escapeGuideTemplateHtml(str) {
 
 function getStaticHeaderNavHtml(activeUrl = '') {
     const navItems = [
-        { title: 'Home', url: 'index.html' },
+        { title: 'Home', url: '/' },
         { title: "What's On", url: 'whats-on.html' },
         { title: 'Family Guides', url: 'family-guides.html' },
         { title: 'Theatre Guide', url: 'theatre-guide.html' },
@@ -2798,6 +2798,102 @@ ${xmlEntries}
 `;
 }
 
+async function fetchTextFile(owner, repo, token, path) {
+    const bust = `_cb=${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const separator = path.includes('?') ? '&' : '?';
+    const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${path}${separator}${bust}`, {
+        headers: {
+            'Authorization': `Bearer ${token}`,
+            'Accept': 'application/vnd.github.v3+json'
+        }
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const binaryString = atob(data.content.replace(/\s/g, ''));
+    const bytes = Uint8Array.from(binaryString, char => char.charCodeAt(0));
+    return new TextDecoder('utf-8').decode(bytes);
+}
+
+function buildStaticHubArchiveHtml(type, items = []) {
+    const published = (items || [])
+        .filter(item => item && item.status === 'published')
+        .sort((a, b) => (Number(a.rank) || 999) - (Number(b.rank) || 999));
+
+    let ariaLabel = 'Complete Published Archive';
+    let heading = 'All Published Pages';
+    let listItems = '';
+
+    if (type === 'reviews') {
+        ariaLabel = 'Complete Published Show Reviews Archive';
+        heading = 'All Published Family Theatre Reviews';
+        listItems = published
+            .filter(r => r.slug)
+            .map(r => `                        <li><a href="${escapeGuideTemplateHtml(r.slug)}">${escapeGuideTemplateHtml(r.title)}${r.venue ? ` – ${escapeGuideTemplateHtml(r.venue)}` : ''}</a></li>`)
+            .join('\n');
+    } else if (type === 'news') {
+        ariaLabel = 'Complete Published News Archive';
+        heading = 'All Published Midlands Theatre News Stories';
+        listItems = published
+            .filter(n => n.slug)
+            .map(n => `                        <li><a href="${escapeGuideTemplateHtml(n.slug)}">${escapeGuideTemplateHtml(n.title)}</a></li>`)
+            .join('\n');
+    } else if (type === 'guides') {
+        ariaLabel = 'Complete Published Family Guides Archive';
+        heading = 'All Published Midlands Family Guides';
+        listItems = published
+            .map(g => {
+                const slug = g.slug || `${(g.title || 'family-guide').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}.html`;
+                const pdfLink = g.pdfFile ? ` (<a href="${escapeGuideTemplateHtml(g.pdfFile)}">Download PDF</a>)` : '';
+                return `                        <li><a href="${escapeGuideTemplateHtml(slug)}">${escapeGuideTemplateHtml(g.title)}</a>${pdfLink}</li>`;
+            })
+            .join('\n');
+    }
+
+    return `<!-- BTMC_STATIC_ARCHIVE_START:${type} -->
+                <nav class="sr-only" aria-label="${ariaLabel}">
+                    <h2>${heading}</h2>
+                    <ul>
+${listItems}
+                    </ul>
+                </nav>
+                <!-- BTMC_STATIC_ARCHIVE_END:${type} -->`;
+}
+
+async function syncStaticHubArchive(creds, type, items) {
+    const fileMap = {
+        reviews: 'reviews.html',
+        news: 'news.html',
+        guides: 'family-guides.html'
+    };
+    const targetFile = fileMap[type];
+    if (!targetFile || !creds || !creds.owner || !creds.repo || !creds.token) return;
+
+    try {
+        const currentHtml = await fetchTextFile(creds.owner, creds.repo, creds.token, targetFile);
+        if (!currentHtml) return;
+        const startMarker = `<!-- BTMC_STATIC_ARCHIVE_START:${type} -->`;
+        const endMarker = `<!-- BTMC_STATIC_ARCHIVE_END:${type} -->`;
+        const startIdx = currentHtml.indexOf(startMarker);
+        const endIdx = currentHtml.indexOf(endMarker);
+        if (startIdx === -1 || endIdx === -1 || endIdx < startIdx) return;
+
+        const newBlock = buildStaticHubArchiveHtml(type, items);
+        const updatedHtml = currentHtml.slice(0, startIdx) + newBlock + currentHtml.slice(endIdx + endMarker.length);
+        if (updatedHtml !== currentHtml) {
+            await commitGitHubFile(
+                creds.owner,
+                creds.repo,
+                creds.token,
+                targetFile,
+                btoa(unescape(encodeURIComponent(updatedHtml))),
+                `Auto-sync static crawlable archive links in ${targetFile}`
+            );
+        }
+    } catch (err) {
+        console.warn(`Could not auto-sync static archive in ${targetFile}:`, err);
+    }
+}
+
 async function syncRepositorySitemap(creds, overrides = {}) {
     if (!creds || !creds.owner || !creds.repo || !creds.token) return;
     try {
@@ -2807,6 +2903,10 @@ async function syncRepositorySitemap(creds, overrides = {}) {
 
         const sitemapXml = buildCompleteSitemapXml({ reviews, news, guides });
         await commitGitHubFile(creds.owner, creds.repo, creds.token, 'sitemap.xml', btoa(unescape(encodeURIComponent(sitemapXml))), 'Auto-update sitemap.xml with live published pages');
+
+        if (overrides.reviews) await syncStaticHubArchive(creds, 'reviews', reviews);
+        if (overrides.news) await syncStaticHubArchive(creds, 'news', news);
+        if (overrides.guides) await syncStaticHubArchive(creds, 'guides', guides);
     } catch (err) {
         console.warn('Could not auto-sync sitemap.xml:', err);
     }
@@ -3083,7 +3183,7 @@ ${preloadLinksHtml}
 <body>
     <header class="site-header">
         <div class="container">
-            <div class="logo"><a href="index.html">Behind the Magic Curtain</a></div>
+            <div class="logo"><a href="/">Behind the Magic Curtain</a></div>
             <nav class="main-nav" aria-label="Main Navigation"><button class="nav-toggle" aria-label="Toggle navigation menu"><span class="hamburger"></span></button>
                 <ul>
                     ${getStaticHeaderNavHtml('family-guides.html')}
@@ -3315,7 +3415,7 @@ function buildFullNewsPageHtml(d) {
 <body>
     <header class="site-header">
         <div class="container">
-            <div class="logo"><a href="index.html">Behind the Magic Curtain</a></div>
+            <div class="logo"><a href="/">Behind the Magic Curtain</a></div>
             <nav class="main-nav" aria-label="Main Navigation"><button class="nav-toggle" aria-label="Toggle navigation menu"><span class="hamburger"></span></button>
                 <ul>
                     ${getStaticHeaderNavHtml('news.html')}
@@ -3501,7 +3601,7 @@ function buildFullReviewPageHtml(d) {
 <body>
     <header class="site-header">
         <div class="container">
-            <div class="logo"><a href="index.html">Behind the Magic Curtain</a></div>
+            <div class="logo"><a href="/">Behind the Magic Curtain</a></div>
             <nav class="main-nav" aria-label="Main Navigation"><button class="nav-toggle" aria-label="Toggle navigation menu"><span class="hamburger"></span></button>
                 <ul>
                     ${getStaticHeaderNavHtml('reviews.html')}

@@ -784,7 +784,7 @@
             state.calloutTitle = "Looking for Regional Tour Dates & Booking Links?";
             state.calloutText = "Check our full interactive venue database covering regional theatres, travel tips, and family concessions across the UK.";
             state.calloutBtnText = "Browse Regional Theatres";
-            state.calloutBtnUrl = `${state.baseUrl}/theatres.html`;
+            state.calloutBtnUrl = `${state.baseUrl}/theatre-guide.html`;
 
             state.selectedWhatson = dataCache.whatson.map(w => w.id); // All upcoming shows
             state.selectedTheatres = dataCache.theatres.slice(0, 2).map(t => t.id);
@@ -1142,7 +1142,7 @@
 
             const cardsHtml = thItems.map(item => {
                 const imgUrl = item.image ? `${base}/images/${item.image}` : `${base}/images/theatre-default.webp`;
-                const venueUrl = item.website || `${base}/theatres.html`;
+                const venueUrl = item.website || `${base}/theatre-guide.html`;
                 const accessSnippet = stripHtml(item.accessibility || '').substring(0, 140);
                 const relaxedSnippet = stripHtml(item.relaxed || '').substring(0, 140);
 
@@ -1185,7 +1185,7 @@
                                 🏛️ Theatre Spotlight &amp; Accessibility Guide
                             </td>
                             <td align="right" style="padding-bottom: 8px;">
-                                <a href="${base}/theatres.html" target="_blank" style="font-size: 12px; font-weight: bold; color: #7e22ce; text-decoration: none;">All Venues &rarr;</a>
+                                <a href="${base}/theatre-guide.html" target="_blank" style="font-size: 12px; font-weight: bold; color: #7e22ce; text-decoration: none;">All Venues &rarr;</a>
                             </td>
                         </tr>
                     </table>
@@ -1569,7 +1569,7 @@
                     <p style="margin: 0 0 14px 0; font-size: 12px; font-weight: bold; color: ${theme.textMuted};">
                         <a href="${base}/reviews.html" target="_blank" style="color: ${theme.primary}; text-decoration: none; margin: 0 8px;">Reviews</a> |
                         <a href="${base}/whats-on.html" target="_blank" style="color: ${theme.primary}; text-decoration: none; margin: 0 8px;">What's On</a> |
-                        <a href="${base}/theatres.html" target="_blank" style="color: ${theme.primary}; text-decoration: none; margin: 0 8px;">Theatre Guide</a> |
+                        <a href="${base}/theatre-guide.html" target="_blank" style="color: ${theme.primary}; text-decoration: none; margin: 0 8px;">Theatre Guide</a> |
                         <a href="${base}/news.html" target="_blank" style="color: ${theme.primary}; text-decoration: none; margin: 0 8px;">News</a> |
                         <a href="${base}/disneyland-paris.html" target="_blank" style="color: ${theme.primary}; text-decoration: none; margin: 0 8px;">Disneyland Paris</a>
                     </p>

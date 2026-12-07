@@ -1,12 +1,12 @@
 User-agent: *
 Allow: /
 
-# Block Admin Studio, Utility Pages & Private Data Feeds from Search Engine Indexing
+# Block Admin Studio & Utility Pages from Search Engine Indexing
+# Note: /data/ is intentionally allowed so search engines can render dynamic JSON content feeds
 Disallow: /admin.html
 Disallow: /create-review.html
 Disallow: /unsubscribe.html
 Disallow: /guide-reader.html
-Disallow: /data/
 
 # Sitemap Location
 Sitemap: https://behindthemagiccurtain.co.uk/sitemap.xml

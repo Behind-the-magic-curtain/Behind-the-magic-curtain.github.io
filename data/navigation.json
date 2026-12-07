@@ -3,7 +3,7 @@
     {
       "id": "nav_home",
       "title": "Home",
-      "url": "index.html",
+      "url": "/",
       "enabled": true
     },
     {

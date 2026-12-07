@@ -118,16 +118,21 @@ window.saveRatingsToDevice = saveRatingsToDevice;
 /* --- 2. Dynamic Nav Controller --- */
 async function initDynamicNavigation() {
     const navUl = document.querySelector('.main-nav ul');
-    const currentPath = window.location.pathname.split('/').pop() || 'index.html';
+    const rawPath = window.location.pathname.split('/').pop() || '';
+    const isHomePage = rawPath === '' || rawPath === 'index.html';
 
     try {
-        const res = await fetch('data/navigation.json');
+        const res = await fetch('/data/navigation.json');
         if (res.ok) {
             const navData = await res.json();
             if (navUl && navData.items) {
                 navUl.innerHTML = navData.items
                     .filter(item => item.enabled)
-                    .map(item => `<li><a href="${item.url}" class="${currentPath === item.url ? 'active' : ''}">${item.title}</a></li>`)
+                    .map(item => {
+                        const normalizedUrl = (item.url === 'index.html' || item.url === '/') ? '/' : item.url;
+                        const isActive = normalizedUrl === '/' ? isHomePage : (rawPath === normalizedUrl.replace(/^\//, ''));
+                        return `<li><a href="${normalizedUrl}" class="${isActive ? 'active' : ''}">${item.title}</a></li>`;
+                    })
                     .join('');
             }
         }
