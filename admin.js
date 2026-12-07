@@ -1967,7 +1967,7 @@ async function handleReviewSubmit(forceDraft = false) {
 
         await commitGitHubFile(creds.owner, creds.repo, creds.token, 'data/reviews.json', btoa(unescape(encodeURIComponent(JSON.stringify(updatedReviews, null, 2)))), `Update reviews (${title})`);
 
-        const pageHtml = buildFullReviewPageHtml(reviewEntry);
+        const pageHtml = buildFullReviewPageHtml(reviewEntry, updatedReviews);
         await commitGitHubFile(creds.owner, creds.repo, creds.token, slug, btoa(unescape(encodeURIComponent(pageHtml))), `Publish review page: ${title}`);
 
         await syncRepositorySitemap(creds, { reviews: updatedReviews });
@@ -2064,7 +2064,7 @@ async function handleNewsSubmit(forceDraft = false) {
 
         await commitGitHubFile(creds.owner, creds.repo, creds.token, 'data/news.json', btoa(unescape(encodeURIComponent(JSON.stringify(updated, null, 2)))), `Save news story: ${title}`);
         
-        const pageHtml = buildFullNewsPageHtml(entry);
+        const pageHtml = buildFullNewsPageHtml(entry, updated);
         await commitGitHubFile(creds.owner, creds.repo, creds.token, slug, btoa(unescape(encodeURIComponent(pageHtml))), `Publish news page: ${title}`);
 
         await syncRepositorySitemap(creds, { news: updated });
@@ -2859,6 +2859,119 @@ ${listItems}
                 <!-- BTMC_STATIC_ARCHIVE_END:${type} -->`;
 }
 
+function selectPeerArticlesForSlug(items = [], currentSlug = '', count = 3) {
+    const published = (items || [])
+        .filter(item => item && item.status === 'published' && item.slug)
+        .sort((a, b) => (Number(a.rank) || 999) - (Number(b.rank) || 999));
+    if (published.length === 0) return [];
+    const currentIdx = published.findIndex(item => item.slug === currentSlug);
+    const others = published.filter(item => item.slug !== currentSlug);
+    if (others.length <= count) return others;
+
+    const startIdx = currentIdx >= 0 ? currentIdx : 0;
+    const selected = [];
+    for (let offset = 1; offset <= published.length && selected.length < count; offset++) {
+        const candidate = published[(startIdx + offset) % published.length];
+        if (candidate && candidate.slug !== currentSlug && !selected.some(s => s.slug === candidate.slug)) {
+            selected.push(candidate);
+        }
+    }
+    return selected;
+}
+
+function buildStaticReviewCardHtml(r, indent = '                    ') {
+    const ratingVal = Math.max(0, Math.min(5, Math.round(parseFloat(r.rating) || 5)));
+    let starsHtml = '';
+    for (let i = 1; i <= 5; i++) {
+        starsHtml += i <= ratingVal
+            ? `<i class="fa-solid fa-star" aria-hidden="true"></i>`
+            : `<i class="fa-regular fa-star" aria-hidden="true"></i>`;
+    }
+    const tags = [`<span class="tag tag-age">${escapeGuideTemplateHtml(r.age || 'All Ages')}</span>`];
+    if (r.tags?.adhd) tags.push(`<span class="tag tag-adhd">Sensory Strategy</span>`);
+    if (r.tags?.sensory) tags.push(`<span class="tag tag-sensory">Sensory Notes</span>`);
+    if (r.tags?.mature) tags.push(`<span class="tag tag-mature">Mature themes</span>`);
+
+    const imgFile = r.cardImage || r.mainImage || 'logo.webp';
+    const imgSrc = imgFile.startsWith('images/') ? imgFile : `images/${imgFile}`;
+    const altText = escapeGuideTemplateHtml(r.altText || r.title || 'Show review image');
+    const summaryText = escapeGuideTemplateHtml((r.summary || '').replace(/\s+/g, ' ').trim());
+
+    return `${indent}<article class="card">
+${indent}    <img src="${escapeGuideTemplateHtml(imgSrc)}" alt="${altText}" loading="lazy" decoding="async">
+${indent}    <div class="card-content">
+${indent}        <div class="card-star-rating" role="img" aria-label="Rated ${ratingVal} out of 5 stars">${starsHtml}</div>
+${indent}        <h3>${escapeGuideTemplateHtml(r.title)}</h3>
+${indent}        <div class="card-tags">
+${indent}            ${tags.join('\n' + indent + '            ')}
+${indent}        </div>
+${indent}        <p>${summaryText}</p>
+${indent}        <a href="${escapeGuideTemplateHtml(r.slug)}" class="btn btn-secondary">Read Full Review</a>
+${indent}    </div>
+${indent}</article>`;
+}
+
+function buildStaticNewsCardHtml(n, indent = '                    ') {
+    const rawImg = (n.mainImage || '').trim();
+    const isCustomImg = rawImg && !rawImg.includes('news-default') && !rawImg.includes('logo.webp');
+    const imgSrc = isCustomImg ? (rawImg.startsWith('images/') ? rawImg : `images/${rawImg}`) : 'images/logo.webp';
+    const summaryText = escapeGuideTemplateHtml((n.summary || '').replace(/\s+/g, ' ').trim());
+
+    return `${indent}<article class="card">
+${indent}    <img src="${escapeGuideTemplateHtml(imgSrc)}" alt="${escapeGuideTemplateHtml(n.title)}" loading="lazy" decoding="async">
+${indent}    <div class="card-content">
+${indent}        <div class="card-tags">
+${indent}            <span class="tag">${escapeGuideTemplateHtml(n.category || 'Theatre News')}</span>
+${indent}        </div>
+${indent}        <h3>${escapeGuideTemplateHtml(n.title)}</h3>
+${indent}        <p>${summaryText}</p>
+${indent}        <a href="${escapeGuideTemplateHtml(n.slug)}" class="btn btn-secondary">Read Full Story</a>
+${indent}    </div>
+${indent}</article>`;
+}
+
+function buildMoreArticlesSectionHtml(type, currentSlug, items = []) {
+    const isReviews = type === 'reviews';
+    const heading = isReviews ? 'More Reviews' : 'More News';
+    const gridId = isReviews ? 'more-reviews-grid' : 'more-news-grid';
+    const peers = selectPeerArticlesForSlug(items, currentSlug, 3);
+    const cardsHtml = peers
+        .map(item => isReviews ? buildStaticReviewCardHtml(item, '                    ') : buildStaticNewsCardHtml(item, '                    '))
+        .join('\n\n');
+
+    return `            <!-- BTMC_MORE_ARTICLES_START:${type} -->
+            <div class="container" style="margin-top: 56px; padding-top: 40px; border-top: 1px solid var(--color-border);">
+                <h2 style="font-family: var(--font-heading); color: var(--color-text); margin-bottom: 24px; text-align: center;">${heading}</h2>
+                <div class="card-grid" id="${gridId}" data-current-slug="${escapeGuideTemplateHtml(currentSlug)}">
+${cardsHtml}
+                </div>
+            </div>
+            <!-- BTMC_MORE_ARTICLES_END:${type} -->`;
+}
+
+function buildStaticHubCardsBlockHtml(markerKey, items = [], limit = 9) {
+    const isReviews = markerKey === 'reviews' || markerKey === 'home-reviews';
+    const published = (items || [])
+        .filter(item => item && item.status === 'published' && item.slug)
+        .sort((a, b) => (Number(a.rank) || 999) - (Number(b.rank) || 999))
+        .slice(0, limit);
+
+    const cardsHtml = published
+        .map(item => isReviews ? buildStaticReviewCardHtml(item, '                    ') : buildStaticNewsCardHtml(item, '                    '))
+        .join('\n\n');
+
+    return `<!-- BTMC_STATIC_CARDS_START:${markerKey} -->
+${cardsHtml}
+                    <!-- BTMC_STATIC_CARDS_END:${markerKey} -->`;
+}
+
+function replaceBetweenMarkers(html, startMarker, endMarker, replacementBlock) {
+    const startIdx = html.indexOf(startMarker);
+    const endIdx = html.indexOf(endMarker);
+    if (startIdx === -1 || endIdx === -1 || endIdx < startIdx) return html;
+    return html.slice(0, startIdx) + replacementBlock + html.slice(endIdx + endMarker.length);
+}
+
 async function syncStaticHubArchive(creds, type, items) {
     const fileMap = {
         reviews: 'reviews.html',
@@ -2871,14 +2984,23 @@ async function syncStaticHubArchive(creds, type, items) {
     try {
         const currentHtml = await fetchTextFile(creds.owner, creds.repo, creds.token, targetFile);
         if (!currentHtml) return;
-        const startMarker = `<!-- BTMC_STATIC_ARCHIVE_START:${type} -->`;
-        const endMarker = `<!-- BTMC_STATIC_ARCHIVE_END:${type} -->`;
-        const startIdx = currentHtml.indexOf(startMarker);
-        const endIdx = currentHtml.indexOf(endMarker);
-        if (startIdx === -1 || endIdx === -1 || endIdx < startIdx) return;
 
-        const newBlock = buildStaticHubArchiveHtml(type, items);
-        const updatedHtml = currentHtml.slice(0, startIdx) + newBlock + currentHtml.slice(endIdx + endMarker.length);
+        let updatedHtml = replaceBetweenMarkers(
+            currentHtml,
+            `<!-- BTMC_STATIC_ARCHIVE_START:${type} -->`,
+            `<!-- BTMC_STATIC_ARCHIVE_END:${type} -->`,
+            buildStaticHubArchiveHtml(type, items)
+        );
+
+        if (type === 'reviews' || type === 'news') {
+            updatedHtml = replaceBetweenMarkers(
+                updatedHtml,
+                `<!-- BTMC_STATIC_CARDS_START:${type} -->`,
+                `<!-- BTMC_STATIC_CARDS_END:${type} -->`,
+                buildStaticHubCardsBlockHtml(type, items, 9)
+            );
+        }
+
         if (updatedHtml !== currentHtml) {
             await commitGitHubFile(
                 creds.owner,
@@ -2886,11 +3008,48 @@ async function syncStaticHubArchive(creds, type, items) {
                 creds.token,
                 targetFile,
                 btoa(unescape(encodeURIComponent(updatedHtml))),
-                `Auto-sync static crawlable archive links in ${targetFile}`
+                `Auto-sync static crawlable cards and archive links in ${targetFile}`
             );
         }
     } catch (err) {
         console.warn(`Could not auto-sync static archive in ${targetFile}:`, err);
+    }
+}
+
+async function syncIndexFeaturedCards(creds, { reviews, news } = {}) {
+    if (!creds || !creds.owner || !creds.repo || !creds.token) return;
+    try {
+        const currentHtml = await fetchTextFile(creds.owner, creds.repo, creds.token, 'index.html');
+        if (!currentHtml) return;
+        let updatedHtml = currentHtml;
+        if (Array.isArray(reviews)) {
+            updatedHtml = replaceBetweenMarkers(
+                updatedHtml,
+                '<!-- BTMC_STATIC_CARDS_START:home-reviews -->',
+                '<!-- BTMC_STATIC_CARDS_END:home-reviews -->',
+                buildStaticHubCardsBlockHtml('home-reviews', reviews, 3)
+            );
+        }
+        if (Array.isArray(news)) {
+            updatedHtml = replaceBetweenMarkers(
+                updatedHtml,
+                '<!-- BTMC_STATIC_CARDS_START:home-news -->',
+                '<!-- BTMC_STATIC_CARDS_END:home-news -->',
+                buildStaticHubCardsBlockHtml('home-news', news, 3)
+            );
+        }
+        if (updatedHtml !== currentHtml) {
+            await commitGitHubFile(
+                creds.owner,
+                creds.repo,
+                creds.token,
+                'index.html',
+                btoa(unescape(encodeURIComponent(updatedHtml))),
+                'Auto-sync featured review and news cards in index.html'
+            );
+        }
+    } catch (err) {
+        console.warn('Could not auto-sync featured cards in index.html:', err);
     }
 }
 
@@ -2907,6 +3066,12 @@ async function syncRepositorySitemap(creds, overrides = {}) {
         if (overrides.reviews) await syncStaticHubArchive(creds, 'reviews', reviews);
         if (overrides.news) await syncStaticHubArchive(creds, 'news', news);
         if (overrides.guides) await syncStaticHubArchive(creds, 'guides', guides);
+        if (overrides.reviews || overrides.news) {
+            await syncIndexFeaturedCards(creds, {
+                reviews: overrides.reviews ? reviews : null,
+                news: overrides.news ? news : null
+            });
+        }
     } catch (err) {
         console.warn('Could not auto-sync sitemap.xml:', err);
     }
@@ -3297,7 +3462,7 @@ ${pagesHtml}
 }
 window.buildFullGuidePageHtml = buildFullGuidePageHtml;
 
-function buildFullNewsPageHtml(d) {
+function buildFullNewsPageHtml(d, allNews = null) {
     const isDraft = d.status === 'draft' || !d.datePublished;
     const formattedDate = d.datePublished 
         ? new Date(d.datePublished).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -3444,6 +3609,7 @@ function buildFullNewsPageHtml(d) {
                     <a href="news.html" class="btn btn-secondary"><i class="fa-solid fa-arrow-left"></i> Back to All News</a>
                 </div>
             </div>
+${buildMoreArticlesSectionHtml('news', d.slug, allNews || currentCache.news || [])}
         </section>
     </main>
     <footer class="site-footer">${getStaticFooterHtml()}</footer>
@@ -3454,7 +3620,7 @@ function buildFullNewsPageHtml(d) {
 }
 
 
-function buildFullReviewPageHtml(d) {
+function buildFullReviewPageHtml(d, allReviews = null) {
     const ratingPercent = (parseFloat(d.rating) / 5) * 100;
     const canonicalUrl = `https://behindthemagiccurtain.co.uk/${d.slug}`;
     const isDraft = d.status === 'draft';
@@ -3628,7 +3794,11 @@ function buildFullReviewPageHtml(d) {
                 ${d.bodyHtml}
                 ${gallerySection}
                 ${tipsSection}
+                <div style="margin-top: 40px; text-align: center;">
+                    <a href="reviews.html" class="btn btn-secondary"><i class="fa-solid fa-arrow-left"></i> Back to All Reviews</a>
+                </div>
             </div>
+${buildMoreArticlesSectionHtml('reviews', d.slug, allReviews || currentCache.reviews || [])}
         </section>
     </main>
     <footer class="site-footer">${getStaticFooterHtml()}</footer>

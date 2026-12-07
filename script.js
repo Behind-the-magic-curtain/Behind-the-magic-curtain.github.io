@@ -430,6 +430,8 @@ function initDynamicPages() {
     if (document.querySelector('#dlp-rater-list')) initInteractiveDisneylandRater();
     if (document.getElementById('guides-directory-list')) loadFamilyGuidesDirectory();
     if (document.body && document.body.classList.contains('page-guide-reader')) initOnPageGuideReader();
+    if (document.getElementById('more-reviews-grid')) loadMoreReviewsOnArticle();
+    if (document.getElementById('more-news-grid')) loadMoreNewsOnArticle();
 }
 
 /* --- 5. Interactive Disneyland Paris Rater Engine --- */
@@ -1653,6 +1655,60 @@ function buildReviewCardHTML(r) {
             <span class="btn btn-secondary card-action-btn">Read Full Review</span>
         </div>
     </a>`;
+}
+
+function selectPeerArticlesForSlug(items = [], currentSlug = '', count = 3) {
+    const published = (items || [])
+        .filter(item => item && item.status === 'published' && item.slug)
+        .sort((a, b) => (Number(a.rank) || 999) - (Number(b.rank) || 999));
+    if (published.length === 0) return [];
+    const currentIdx = published.findIndex(item => item.slug === currentSlug);
+    const others = published.filter(item => item.slug !== currentSlug);
+    if (others.length <= count) return others;
+
+    const startIdx = currentIdx >= 0 ? currentIdx : 0;
+    const selected = [];
+    for (let offset = 1; offset <= published.length && selected.length < count; offset++) {
+        const candidate = published[(startIdx + offset) % published.length];
+        if (candidate && candidate.slug !== currentSlug && !selected.some(s => s.slug === candidate.slug)) {
+            selected.push(candidate);
+        }
+    }
+    return selected;
+}
+
+async function loadMoreReviewsOnArticle() {
+    const grid = document.getElementById('more-reviews-grid');
+    if (!grid) return;
+    try {
+        const currentSlug = grid.getAttribute('data-current-slug') || window.location.pathname.split('/').pop() || '';
+        const res = await fetch(`data/reviews.json?_cb=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const reviews = await res.json();
+        const peers = selectPeerArticlesForSlug(reviews, currentSlug, 3);
+        if (peers.length > 0) {
+            grid.innerHTML = peers.map(r => buildReviewCardHTML(r)).join('');
+        }
+    } catch (err) {
+        console.warn('Could not refresh More Reviews section:', err);
+    }
+}
+
+async function loadMoreNewsOnArticle() {
+    const grid = document.getElementById('more-news-grid');
+    if (!grid) return;
+    try {
+        const currentSlug = grid.getAttribute('data-current-slug') || window.location.pathname.split('/').pop() || '';
+        const res = await fetch(`data/news.json?_cb=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const news = await res.json();
+        const peers = selectPeerArticlesForSlug(news, currentSlug, 3);
+        if (peers.length > 0) {
+            grid.innerHTML = peers.map(n => buildNewsCardHTML(n)).join('');
+        }
+    } catch (err) {
+        console.warn('Could not refresh More News section:', err);
+    }
 }
 
 /* --- 12. Global Footer (Includes discreet Privacy Policy link) --- */
