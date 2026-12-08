@@ -79,6 +79,19 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     setupDropZones();
     populateConsolidatedAppsScript();
+
+    ['rev-slug', 'news-slug'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.addEventListener('blur', () => {
+                if (el.value.trim()) {
+                    const titleId = id === 'rev-slug' ? 'rev-title' : 'news-title';
+                    const fallback = document.getElementById(titleId)?.value || '';
+                    el.value = normalizeHtmlSlug(el.value, fallback, id === 'rev-slug' ? 'review.html' : 'news.html');
+                }
+            });
+        }
+    });
 });
 
 function setupDropZones() {
@@ -224,14 +237,149 @@ function cleanEditorBlockElement(blockEl) {
     }
 }
 
-function sanitizeEditorHtml(html) {
+function slugifyForUtm(str, fallback = 'btmc-feature') {
+    const clean = String(str || '')
+        .toLowerCase()
+        .replace(/\.html?$/i, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)+/g, '');
+    return clean || fallback;
+}
+
+function normalizeHtmlSlug(rawSlug, titleFallback = '', defaultSlug = 'article.html') {
+    let candidate = String(rawSlug || '').trim().replace(/^\/+/, '');
+    if (!candidate && titleFallback) {
+        candidate = String(titleFallback).trim();
+    }
+    if (!candidate) return defaultSlug;
+    const withoutExt = candidate.replace(/\.html?$/i, '');
+    const slugBody = withoutExt
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)+/g, '');
+    if (!slugBody) return defaultSlug;
+    return `${slugBody}.html`;
+}
+window.normalizeHtmlSlug = normalizeHtmlSlug;
+
+function inferUtmContextFromForm(editorEl = null) {
+    const editorId = editorEl?.id || lastActiveEditor?.id || '';
+    if (editorId.startsWith('news-')) {
+        const rawSlug = document.getElementById('news-slug')?.value || '';
+        const rawTitle = document.getElementById('news-title')?.value || '';
+        return {
+            medium: 'editorial',
+            campaign: slugifyForUtm(rawSlug || rawTitle, 'midlands-theatre-news'),
+            content: editorId === 'news-details-wysiwyg' ? 'need-to-know' : 'news-story'
+        };
+    }
+    if (editorId === 'wysiwyg-content' || editorId === 'rev-tips-wysiwyg') {
+        const rawSlug = document.getElementById('rev-slug')?.value || '';
+        const rawTitle = document.getElementById('rev-title')?.value || '';
+        return {
+            medium: 'editorial',
+            campaign: slugifyForUtm(rawSlug || rawTitle, 'show-review'),
+            content: editorId === 'rev-tips-wysiwyg' ? 'sensory-tips' : 'show-review'
+        };
+    }
+    if (editorId === 'wo-desc-wysiwyg') {
+        const rawTitle = document.getElementById('wo-title')?.value || '';
+        return {
+            medium: 'referral',
+            campaign: slugifyForUtm(rawTitle, 'whats-on'),
+            content: 'show-listing'
+        };
+    }
+    if (editorId === 'th-access-wysiwyg' || editorId === 'th-relaxed-wysiwyg') {
+        const rawName = document.getElementById('th-name')?.value || '';
+        return {
+            medium: 'referral',
+            campaign: slugifyForUtm(rawName, 'theatre-guide'),
+            content: 'theatre-directory'
+        };
+    }
+    // Fallback based on visible tab
+    const activeTab = Array.from(document.querySelectorAll('.tab-content')).find(t => t.style.display !== 'none');
+    const tabId = activeTab?.id || '';
+    if (tabId === 'tab-news') {
+        const rawSlug = document.getElementById('news-slug')?.value || document.getElementById('news-title')?.value || '';
+        return { medium: 'editorial', campaign: slugifyForUtm(rawSlug, 'midlands-theatre-news'), content: 'news-story' };
+    }
+    if (tabId === 'tab-whatson') {
+        const rawTitle = document.getElementById('wo-title')?.value || '';
+        return { medium: 'referral', campaign: slugifyForUtm(rawTitle, 'whats-on'), content: 'show-listing' };
+    }
+    if (tabId === 'tab-theatres') {
+        const rawName = document.getElementById('th-name')?.value || '';
+        return { medium: 'referral', campaign: slugifyForUtm(rawName, 'theatre-guide'), content: 'theatre-directory' };
+    }
+    const rawRev = document.getElementById('rev-slug')?.value || document.getElementById('rev-title')?.value || '';
+    return { medium: 'editorial', campaign: slugifyForUtm(rawRev, 'show-review'), content: 'show-review' };
+}
+
+function unwrapGoogleRedirectUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== 'string') return rawUrl;
+    const trimmed = rawUrl.trim();
+    try {
+        const parsed = new URL(trimmed, 'https://behindthemagiccurtain.co.uk');
+        if ((parsed.hostname === 'www.google.com' || parsed.hostname === 'google.com') && parsed.pathname === '/url') {
+            const targetQ = parsed.searchParams.get('q') || parsed.searchParams.get('url');
+            if (targetQ) return targetQ;
+        }
+        if ((parsed.hostname === 'www.google.com' || parsed.hostname === 'google.com') && parsed.pathname === '/search') {
+            const qVal = parsed.searchParams.get('q') || '';
+            if (/^https?:\/\//i.test(qVal)) return qVal;
+        }
+    } catch (e) {}
+    return trimmed;
+}
+
+function appendAutoUtmToUrl(rawUrl, context = {}) {
+    if (!rawUrl || typeof rawUrl !== 'string') return rawUrl;
+    const unwrapped = unwrapGoogleRedirectUrl(rawUrl);
+    if (!/^https?:\/\//i.test(unwrapped)) return unwrapped;
+
+    try {
+        const u = new URL(unwrapped);
+        const host = u.hostname.toLowerCase();
+        // Do not add outbound UTM tracking to internal behindthemagiccurtain.co.uk links
+        if (host === 'behindthemagiccurtain.co.uk' || host === 'www.behindthemagiccurtain.co.uk') {
+            return u.toString();
+        }
+
+        const existingSource = (u.searchParams.get('utm_source') || '').toLowerCase();
+        const isGenericSource = !existingSource || ['gemini', 'chatgpt', 'google', 'gmail', 'clipboard'].includes(existingSource);
+
+        if (isGenericSource) {
+            u.searchParams.set('utm_source', 'behindthemagiccurtain.co.uk');
+        }
+        if (!u.searchParams.get('utm_medium') || isGenericSource) {
+            u.searchParams.set('utm_medium', context.medium || 'editorial');
+        }
+        if (!u.searchParams.get('utm_campaign') || isGenericSource) {
+            u.searchParams.set('utm_campaign', slugifyForUtm(context.campaign, 'btmc-editorial'));
+        }
+        if (!u.searchParams.get('utm_content')) {
+            u.searchParams.set('utm_content', slugifyForUtm(context.content, 'article-link'));
+        }
+        return u.toString();
+    } catch (err) {
+        return unwrapped;
+    }
+}
+window.appendAutoUtmToUrl = appendAutoUtmToUrl;
+
+function sanitizeEditorHtml(html, utmContext = null) {
     if (!html || typeof html !== 'string') return '';
+
+    const activeUtmContext = utmContext || inferUtmContextFromForm();
 
     // 0. Strip MS Word XML/conditional comments, StartFragment/EndFragment comments, and <o:p> tags
     let cleaned = html
         .replace(/<!--\[if[\s\S]*?<!\[endif\]-->/gi, '')
         .replace(/<!--StartFragment-->/gi, '')
         .replace(/<!--EndFragment-->/gi, '')
+        .replace(/<!---->/g, '')
         .replace(/<\/?o:p[^>]*>/gi, '')
         .replace(/<\/?w:[^>]*>/gi, '')
         .replace(/<\/?m:[^>]*>/gi, '')
@@ -253,6 +401,22 @@ function sanitizeEditorHtml(html) {
         div.querySelectorAll(sel).forEach(el => el.remove());
     });
 
+    // 1b. Unwrap <response-element> and <link-block> tags while keeping their child links
+    div.querySelectorAll('response-element, link-block').forEach(wrapper => {
+        const parent = wrapper.parentNode;
+        if (parent) {
+            while (wrapper.firstChild) parent.insertBefore(wrapper.firstChild, wrapper);
+            wrapper.remove();
+        }
+    });
+
+    // 1c. Remove empty <a> tags that contain no text and no media children
+    div.querySelectorAll('a').forEach(a => {
+        if (!a.textContent.trim() && a.querySelectorAll('img, i, svg').length === 0) {
+            a.remove();
+        }
+    });
+
     // 2. Remove Google/Angular/Word attributes and junk styles
     const allElements = div.querySelectorAll('*');
     allElements.forEach(el => {
@@ -265,6 +429,11 @@ function sanitizeEditorHtml(html) {
                 attrName.startsWith('ng-') ||
                 attrName.startsWith('_ng') ||
                 attrName === 'ng-version' ||
+                attrName === 'jslog' ||
+                attrName === 'externallink' ||
+                attrName === 'decode-data-ved' ||
+                attrName === 'data-ved' ||
+                attrName === 'data-hveid' ||
                 attrName === 'dir' ||
                 (attrName === 'id' && el.id.startsWith('p-rc_'))
             ) {
@@ -276,6 +445,8 @@ function sanitizeEditorHtml(html) {
         if (el.hasAttribute('class')) {
             const cleanClasses = Array.from(el.classList).filter(cls =>
                 cls !== 'MsoNormal' &&
+                cls !== 'ng-star-inserted' &&
+                cls !== 'no-md' &&
                 !cls.startsWith('Mso') &&
                 !cls.startsWith('citation-') &&
                 !cls.includes('apple-converted-space')
@@ -322,6 +493,17 @@ function sanitizeEditorHtml(html) {
                 parent.removeChild(el);
             }
             return;
+        }
+
+        // Automatically unwrap Google redirects and apply UTM tracking to external <a> links
+        if (el.tagName === 'A' && el.hasAttribute('href')) {
+            const rawHref = el.getAttribute('href');
+            const taggedHref = appendAutoUtmToUrl(rawHref, activeUtmContext);
+            el.setAttribute('href', taggedHref);
+            if (/^https?:\/\//i.test(taggedHref) && !taggedHref.includes('behindthemagiccurtain.co.uk')) {
+                el.setAttribute('target', '_blank');
+                el.setAttribute('rel', 'noopener noreferrer');
+            }
         }
 
         // Clean heading internal junk
@@ -375,7 +557,7 @@ document.addEventListener('paste', (e) => {
     const htmlData = e.clipboardData ? e.clipboardData.getData('text/html') : '';
     if (htmlData) {
         e.preventDefault();
-        const clean = sanitizeEditorHtml(htmlData);
+        const clean = sanitizeEditorHtml(htmlData, inferUtmContextFromForm(editor));
         document.execCommand('insertHTML', false, clean);
     }
 });
@@ -522,6 +704,7 @@ function commitLinkFromModal() {
     }
     if (!url || url === 'https://') url = '#';
     if (!text) text = url;
+    url = appendAutoUtmToUrl(url, inferUtmContextFromForm(linkTargetEditor));
 
     const openInNewTab = newTabCheck ? newTabCheck.checked : true;
 
@@ -767,6 +950,7 @@ function commitButtonFromModal() {
         url = 'https://' + url;
     }
     if (!url || url === 'https://') url = '#';
+    url = appendAutoUtmToUrl(url, inferUtmContextFromForm(buttonTargetEditor));
 
     const style = (styleSelect && styleSelect.value) ? styleSelect.value : 'btn-primary';
     const placement = (placementSelect && placementSelect.value) ? placementSelect.value : 'inline';
@@ -1507,13 +1691,14 @@ function removeImage(type, idx) {
 function syncReviewMeta() {
     if (editMode) return;
     const title = document.getElementById('rev-title').value;
-    document.getElementById('rev-slug').value = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '') + '.html';
+    document.getElementById('rev-slug').value = normalizeHtmlSlug('', title, 'review.html');
 }
+window.syncReviewSlug = syncReviewMeta;
 
 function syncNewsSlug() {
     if (editMode) return;
     const title = document.getElementById('news-title').value;
-    document.getElementById('news-slug').value = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '') + '.html';
+    document.getElementById('news-slug').value = normalizeHtmlSlug('', title, 'news.html');
 }
 
 /* --- 4. Edit Mode Dispatchers --- */
@@ -1528,7 +1713,7 @@ function enterEditReview(id) {
     switchAdminTab('tab-reviews', document.querySelector('.admin-nav-tabs button:nth-child(1)'));
     document.getElementById('rev-edit-id').value = item.id;
     document.getElementById('rev-title').value = item.title || '';
-    document.getElementById('rev-slug').value = item.slug || '';
+    document.getElementById('rev-slug').value = normalizeHtmlSlug(item.slug, item.title, 'review.html');
     document.getElementById('rev-subtitle').value = item.subtitle || '';
     document.getElementById('rev-rating').value = item.rating || '5.0';
     document.getElementById('rev-age').value = item.age || 'All Ages';
@@ -1643,7 +1828,7 @@ function enterEditNews(id) {
     switchAdminTab('tab-news', document.querySelectorAll('.admin-nav-tabs button')[3]);
     document.getElementById('news-edit-id').value = item.id;
     document.getElementById('news-title').value = item.title || '';
-    document.getElementById('news-slug').value = item.slug || '';
+    document.getElementById('news-slug').value = normalizeHtmlSlug(item.slug, item.title, 'news.html');
     document.getElementById('news-category').value = item.category || 'Theatre News';
     document.getElementById('news-author').value = item.author || 'Katy Rose Meaney';
     document.getElementById('news-summary').value = item.summary || '';
@@ -1901,9 +2086,10 @@ async function handleReviewSubmit(forceDraft = false) {
     }
     const slugInput = document.getElementById('rev-slug');
     if (!slugInput.value.trim()) {
-        syncReviewSlug();
+        syncReviewMeta();
     }
-    const slug = document.getElementById('rev-slug').value.trim() || 'review.html';
+    const slug = normalizeHtmlSlug(slugInput.value, title, 'review.html');
+    slugInput.value = slug;
     const editId = document.getElementById('rev-edit-id').value;
     const isPublished = forceDraft ? false : document.getElementById('rev-published').checked;
     const nowIso = new Date().toISOString();
@@ -1919,10 +2105,12 @@ async function handleReviewSubmit(forceDraft = false) {
 
         const reviews = await fetchJsonFile(creds.owner, creds.repo, creds.token, 'data/reviews.json');
         const existingItem = editId ? reviews.find(r => r.id === editId) : null;
+        const previousSlug = existingItem?.slug || '';
         
         const primaryImage = reviewImages.length > 0 ? reviewImages[0].name : (existingItem?.mainImage || 'placeholder.webp');
         const carouselImages = reviewImages.slice(1).map(img => img.name);
         const tipsHtmlContent = document.getElementById('rev-tips-wysiwyg') ? document.getElementById('rev-tips-wysiwyg').innerHTML : '';
+        const revCampaign = slugifyForUtm(slug || title, 'show-review');
 
         const reviewEntry = {
             id: editId || 'rev_' + Date.now(),
@@ -1940,8 +2128,8 @@ async function handleReviewSubmit(forceDraft = false) {
             galleryImages: carouselImages,
             altText: document.getElementById('rev-image-alt').value.trim() || title,
             summary: document.getElementById('rev-summary').value.trim(),
-            bodyHtml: sanitizeEditorHtml(document.getElementById('wysiwyg-content').innerHTML),
-            tipsHtml: sanitizeEditorHtml(tipsHtmlContent),
+            bodyHtml: sanitizeEditorHtml(document.getElementById('wysiwyg-content').innerHTML, { medium: 'editorial', campaign: revCampaign, content: 'show-review' }),
+            tipsHtml: sanitizeEditorHtml(tipsHtmlContent, { medium: 'editorial', campaign: revCampaign, content: 'sensory-tips' }),
             order: existingItem && existingItem.order !== undefined ? existingItem.order : 1,
             rank: existingItem ? (Number(existingItem.rank) || 1) : 1,
             status: isPublished ? 'published' : 'draft',
@@ -1970,6 +2158,10 @@ async function handleReviewSubmit(forceDraft = false) {
         const pageHtml = buildFullReviewPageHtml(reviewEntry, updatedReviews);
         await commitGitHubFile(creds.owner, creds.repo, creds.token, slug, btoa(unescape(encodeURIComponent(pageHtml))), `Publish review page: ${title}`);
 
+        if (previousSlug && previousSlug !== slug) {
+            await deleteGitHubFile(creds.owner, creds.repo, creds.token, previousSlug, `Remove old review slug file: ${previousSlug}`).catch(() => {});
+        }
+
         await syncRepositorySitemap(creds, { reviews: updatedReviews });
 
         showToast(isPublished ? `🎉 Successfully published "${title}" live & updated sitemap.xml!` : `💾 Saved draft for "${title}"! (Hidden from live site & sitemap)`, 'status-success');
@@ -1995,7 +2187,8 @@ async function handleNewsSubmit(forceDraft = false) {
     if (!slugInput.value.trim()) {
         syncNewsSlug();
     }
-    const slug = document.getElementById('news-slug').value.trim() || 'news.html';
+    const slug = normalizeHtmlSlug(slugInput.value, title, 'news.html');
+    slugInput.value = slug;
     const isPublished = forceDraft ? false : document.getElementById('news-published').checked;
     const nowIso = new Date().toISOString();
 
@@ -2009,6 +2202,7 @@ async function handleNewsSubmit(forceDraft = false) {
 
         const newsList = await fetchJsonFile(creds.owner, creds.repo, creds.token, 'data/news.json');
         const existing = editId ? newsList.find(n => n.id === editId) : null;
+        const previousSlug = existing?.slug || '';
 
         const primaryImage = newsImages.length > 0 ? newsImages[0].name : (existing?.mainImage || 'news-default.webp');
         const carouselImages = newsImages.slice(1).map(img => img.name);
@@ -2029,6 +2223,8 @@ async function handleNewsSubmit(forceDraft = false) {
             finalDatePublished = null;
         }
 
+        const newsCampaign = slugifyForUtm(slug || title, 'midlands-theatre-news');
+
         const entry = {
             id: editId || 'news_' + Date.now(),
             title,
@@ -2036,8 +2232,8 @@ async function handleNewsSubmit(forceDraft = false) {
             category: document.getElementById('news-category').value.trim() || 'Theatre News',
             author: document.getElementById('news-author').value.trim() || 'Katy Rose Meaney',
             summary: document.getElementById('news-summary').value.trim(),
-            bodyHtml: sanitizeEditorHtml(document.getElementById('news-body-wysiwyg').innerHTML),
-            detailsHtml: sanitizeEditorHtml(document.getElementById('news-details-wysiwyg').innerHTML),
+            bodyHtml: sanitizeEditorHtml(document.getElementById('news-body-wysiwyg').innerHTML, { medium: 'editorial', campaign: newsCampaign, content: 'news-story' }),
+            detailsHtml: sanitizeEditorHtml(document.getElementById('news-details-wysiwyg').innerHTML, { medium: 'editorial', campaign: newsCampaign, content: 'need-to-know' }),
             mainImage: primaryImage,
             galleryImages: carouselImages,
             dateDrafted: existing?.dateDrafted || (existing ? existing.datePublished : null) || nowIso,
@@ -2066,6 +2262,10 @@ async function handleNewsSubmit(forceDraft = false) {
         
         const pageHtml = buildFullNewsPageHtml(entry, updated);
         await commitGitHubFile(creds.owner, creds.repo, creds.token, slug, btoa(unescape(encodeURIComponent(pageHtml))), `Publish news page: ${title}`);
+
+        if (previousSlug && previousSlug !== slug) {
+            await deleteGitHubFile(creds.owner, creds.repo, creds.token, previousSlug, `Remove old news slug file: ${previousSlug}`).catch(() => {});
+        }
 
         await syncRepositorySitemap(creds, { news: updated });
 
@@ -2118,9 +2318,9 @@ async function handleWhatsOnSubmit() {
                 audioDescribed: audioChecked
             },
             image: primaryImage,
-            desc: sanitizeEditorHtml(document.getElementById('wo-desc-wysiwyg').innerHTML),
-            ticketLink: document.getElementById('wo-ticket-link').value.trim(),
-            siteLink: document.getElementById('wo-site-link').value.trim(),
+            desc: sanitizeEditorHtml(document.getElementById('wo-desc-wysiwyg').innerHTML, { medium: 'referral', campaign: slugifyForUtm(title, 'whats-on'), content: 'show-listing' }),
+            ticketLink: appendAutoUtmToUrl(document.getElementById('wo-ticket-link').value.trim(), { medium: 'referral', campaign: slugifyForUtm(title, 'whats-on'), content: 'ticket-link' }),
+            siteLink: appendAutoUtmToUrl(document.getElementById('wo-site-link').value.trim(), { medium: 'referral', campaign: slugifyForUtm(title, 'whats-on'), content: 'venue-website' }),
             rank: editId ? (shows.find(w => w.id === editId)?.rank || 1) : shows.length + 1
         };
 
@@ -2195,9 +2395,9 @@ async function handleTheatreSubmit() {
             name,
             location: document.getElementById('th-location').value.trim(),
             image: primaryImage,
-            website: document.getElementById('th-website').value.trim(),
-            accessibility: sanitizeEditorHtml(document.getElementById('th-access-wysiwyg').innerHTML),
-            relaxed: sanitizeEditorHtml(document.getElementById('th-relaxed-wysiwyg').innerHTML),
+            website: appendAutoUtmToUrl(document.getElementById('th-website').value.trim(), { medium: 'referral', campaign: slugifyForUtm(name, 'theatre-guide'), content: 'theatre-directory' }),
+            accessibility: sanitizeEditorHtml(document.getElementById('th-access-wysiwyg').innerHTML, { medium: 'referral', campaign: slugifyForUtm(name, 'theatre-guide'), content: 'theatre-accessibility' }),
+            relaxed: sanitizeEditorHtml(document.getElementById('th-relaxed-wysiwyg').innerHTML, { medium: 'referral', campaign: slugifyForUtm(name, 'theatre-guide'), content: 'theatre-relaxed' }),
             rank: editId ? (theatres.find(t => t.id === editId)?.rank || 1) : theatres.length + 1
         };
 
