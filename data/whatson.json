@@ -25,23 +25,23 @@
   {
     "id": "wo_1793807855470",
     "title": "Jersey Boys – 20th Anniversary UK Tour",
-    "venue": "Alexandra Theatre",
+    "venue": "Wolverhampton Grand Theatre, Wolverhampton",
     "region": "West Midlands",
-    "dates": "Playing until November 21st (UK and Ireland tour: Until August 2027)",
-    "expiryDate": "2026-11-22",
+    "dates": "Mon 15 Mar - Sat 27 Mar 2027, (UK and Ireland tour: Until August 2027)",
+    "expiryDate": "2027-03-28",
     "runtime": "2hrs 30mins (incl. interval)",
     "age": "Ages 11+",
     "category": "musical",
     "isTouring": true,
     "tags": {
       "relaxed": false,
-      "bsl": false,
-      "captioned": false,
-      "audioDescribed": false
+      "bsl": true,
+      "captioned": true,
+      "audioDescribed": true
     },
     "image": "jb-atg-on-sale-show-page-assets-sep25-1920x1080-title-treatment.webp",
-    "desc": "<!--StartFragment--><span style=\"color: rgb(33, 33, 33);\"><p>The Broadway sensation <b>Jersey Boys</b> is on it's 20th Anniversary tour across the UK and Ireland.&nbsp;</p><p><br></p><p>This must see musical features a behind the scenes glimpse into the lives of the Four Seasons, the ups, the downs and the debts that fold into a beautifully told story of grit and determination.&nbsp;</p><p>I'm Beggin' you not to miss your chance to catch the boys on tour.</p><p><br></p><p></p><p class=\"btn-block-wrap\" style=\"text-align: center; margin: 16px 0px;\"><a href=\"https://behindthemagiccurtain.co.uk/jersey-boys-uk-tour.html\" class=\"btn btn-primary\" target=\"_blank\" rel=\"noopener noreferrer\">Full review!</a></p><p></p><h3>Accessible performances:</h3><p style=\"font-weight: 600; font-style: italic;\">Thursday 12th November 2026 – 19:30: Audio Described</p></span><p><em><span style=\"font-weight: 600;\">Thursday 19th November 2026 – 19:30: Captioned</span></em></p><!--EndFragment-->",
-    "ticketLink": "https://www.atgtickets.com/shows/jersey-boys/the-alexandra-theatre-birmingham/calendar/?gclsrc=aw.ds&gad_source=1&gad_campaignid=23594195937&gbraid=0AAAABBjfowzy92V31j8yAayWlJJBnyDPR&gclid=CjwKCAiAzKvXBhBAEiwABLl9AnBs5H6UnRpPZyVxGiLjKXH3s-lp-hUT1GieAlFBbAbFbRwcNZzBsRoCDCQQAvD_BwE",
+    "desc": "<span style=\"color: rgb(33, 33, 33);\"><p>The Broadway sensation <i>Jersey Boys</i> is on its <b>20th Anniversary tour</b> across the UK and Ireland, arriving at <b>Wolverhampton Grand Theatre</b> this March.</p><p>This must-see musical features a behind-the-scenes glimpse into the lives of the Four Seasons—the ups, the downs, and the debts that fold into a beautifully told story of grit and determination.</p><p>I'm <i>Beggin'</i> you not to miss your chance to catch the boys on tour!</p><p><b>Tickets from £20</b></p><p><br></p><p></p><p class=\"btn-block-wrap\" style=\"text-align: center;\"><a href=\"https://behindthemagiccurtain.co.uk/jersey-boys-uk-tour.html\" class=\"btn btn-primary\" target=\"_blank\" rel=\"noopener noreferrer\">Full review!</a></p><h3>Ticket Offers:</h3><ul><li><p><b>Family Ticket Offer:</b> £150 for 4 tickets (minimum of 1 adult and 1 child). Blue seats only; excludes Friday and Saturday performances.</p></li><li><p><b>First Call Offer:</b> £75 for 2 tickets (1x First Call Member &amp; 1 accompanying adult 18+). Excludes gold seats and Friday and Saturday performances.</p></li></ul><h3>Accessible Performances:</h3><ul><li><p><b>Saturday 20 March 2027 – 2.30pm:</b> Audio Described &amp; BSL Interpreted</p></li><li><p><b>Thursday 25 March 2027 – 7.30pm:</b> Captioned</p></li></ul></span>",
+    "ticketLink": "https://www.grandtheatre.co.uk/whats-on/jersey-boys-2/?utm_source=behindthemagiccurtain&utm_medium=referral&utm_campaign=whats_on#book",
     "siteLink": "https://jerseyboysmusical.co.uk/",
     "rank": 2
   },
