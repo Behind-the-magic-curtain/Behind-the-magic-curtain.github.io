@@ -697,6 +697,30 @@
     "rank": 30
   },
   {
+    "id": "wo_annie_wolverhampton_2027",
+    "title": "Annie",
+    "venue": "Wolverhampton Grand Theatre, Wolverhampton",
+    "region": "West Midlands",
+    "dates": "Tue 16 Feb – Sun 21 Feb 2027",
+    "expiryDate": "2027-02-21",
+    "runtime": "Approx 2hrs 20mins (incl. interval)",
+    "age": "Ages 5+",
+    "category": "musical",
+    "isTouring": true,
+    "tags": {
+      "relaxed": false,
+      "bsl": true,
+      "captioned": false,
+      "audioDescribed": true
+    },
+    "image": "annie-wolverhampton.webp",
+    "desc": "<p><b>The sun'll come out tomorrow! Smash-hit West End family musical hits Wolverhampton.</b></p><p>Starring Claire Sweeney as the villainous Miss Hannigan, this unforgettable production features classic show-stopping songs including <i>Tomorrow</i>, <i>Hard Knock Life</i>, and <i>Easy Street</i>. A heartwarming story of pluck, optimism, and friendship.</p><h3>Access performances</h3><ul><li><b>BSL Interpreted &amp; Audio Described Performance</b> – Sat 20 Feb at 2:30pm</li></ul>",
+    "ticketLink": "https://www.grandtheatre.co.uk/whats-on/annie/",
+    "siteLink": "https://www.anniethemusicaltour.uk/",
+    "status": "published",
+    "rank": 31
+  },
+  {
     "id": "wo_daisy_trouble_curve_2026",
     "title": "Daisy and the Trouble with Christmas",
     "venue": "Curve Theatre (Studio), Leicester",
@@ -718,7 +742,7 @@
     "ticketLink": "https://www.curveonline.co.uk/whats-on/shows/daisy-and-the-trouble-with-christmas/",
     "siteLink": "https://rebelsparks.squarespace.com/",
     "status": "published",
-    "rank": 31
+    "rank": 32
   },
   {
     "id": "wo_railway_children_derby_2026",
@@ -742,7 +766,7 @@
     "ticketLink": "https://derbytheatre.co.uk/event/the-railway-children/",
     "siteLink": "https://derbytheatre.co.uk/event/the-railway-children/",
     "status": "published",
-    "rank": 32
+    "rank": 33
   },
   {
     "id": "wo_owl_pussycat_derby_2026",
@@ -766,7 +790,7 @@
     "ticketLink": "https://derbytheatre.co.uk/event/the-owl-and-the-pussycat/",
     "siteLink": "https://derbytheatre.co.uk/event/the-owl-and-the-pussycat/",
     "status": "published",
-    "rank": 33
+    "rank": 34
   },
   {
     "id": "wo_jack_beanstalk_nottingham_2026",
@@ -790,7 +814,7 @@
     "ticketLink": "https://trch.co.uk/whats-on/jack-and-the-beanstalk/",
     "siteLink": "https://trch.co.uk/whats-on/jack-and-the-beanstalk/",
     "status": "published",
-    "rank": 34
+    "rank": 35
   },
   {
     "id": "wo_cinderella_playhouse_2026",
@@ -813,30 +837,6 @@
     "desc": "<p><b>A magical, musical adaptation of Cinderella created especially for younger children!</b></p><p>Written by award-winning theatre-maker Katie Arnstein, this charming 50-minute Studio version is the perfect alternative or gentle warm-up to the main house pantomime. Packed with original songs, interactive games, and fairy-tale fun.</p><h3>Access performances</h3><ul><li><b>Relaxed Performances (RP)</b> – Sat 12 Dec at 10:30am | Mon 21 Dec at 1:15pm | Mon 28 Dec at 1:30pm</li><li><b>Captioned Performances (CAP)</b> – Fri 18 Dec at 1:30pm | Sat 19 Dec at 2:00pm</li><li><b>BSL Interpreted Performances (BSL)</b> – Fri 18 Dec at 1:30pm | Sat 19 Dec at 2:00pm</li></ul>",
     "ticketLink": "https://nottinghamplayhouse.co.uk/events/cinderella-neville/",
     "siteLink": "https://nottinghamplayhouse.co.uk/events/cinderella-neville/",
-    "status": "published",
-    "rank": 35
-  },
-  {
-    "id": "wo_annie_wolverhampton_2027",
-    "title": "Annie",
-    "venue": "Wolverhampton Grand Theatre, Wolverhampton",
-    "region": "West Midlands",
-    "dates": "Tue 16 Feb – Sun 21 Feb 2027",
-    "expiryDate": "2027-02-21",
-    "runtime": "Approx 2hrs 20mins (incl. interval)",
-    "age": "Ages 5+",
-    "category": "musical",
-    "isTouring": true,
-    "tags": {
-      "relaxed": false,
-      "bsl": true,
-      "captioned": false,
-      "audioDescribed": true
-    },
-    "image": "annie-wolverhampton.webp",
-    "desc": "<p><b>The sun'll come out tomorrow! Smash-hit West End family musical hits Wolverhampton.</b></p><p>Starring Claire Sweeney as the villainous Miss Hannigan, this unforgettable production features classic show-stopping songs including <i>Tomorrow</i>, <i>Hard Knock Life</i>, and <i>Easy Street</i>. A heartwarming story of pluck, optimism, and friendship.</p><h3>Access performances</h3><ul><li><b>BSL Interpreted &amp; Audio Described Performance</b> – Sat 20 Feb at 2:30pm</li></ul>",
-    "ticketLink": "https://www.grandtheatre.co.uk/whats-on/annie/",
-    "siteLink": "https://www.anniethemusicaltour.uk/",
     "status": "published",
     "rank": 36
   }
