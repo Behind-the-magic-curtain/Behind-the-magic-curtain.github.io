@@ -1013,6 +1013,15 @@ a.clickable-card {
     margin-bottom: 0.5rem;
 }
 
+.news-standfirst {
+    font-family: var(--font-body);
+    font-size: 1.12rem;
+    line-height: 1.65;
+    color: var(--color-text-light);
+    max-width: 740px;
+    margin: 12px auto 4px auto;
+}
+
 .review-main-image {
     width: 100%;
     max-height: 480px;

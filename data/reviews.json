@@ -28,7 +28,10 @@
     "rank": 1,
     "status": "published",
     "dateDrafted": "2026-12-03T15:34:17.443Z",
-    "dateModified": "2026-12-03T15:36:25.957Z"
+    "dateModified": "2026-12-03T15:36:25.957Z",
+    "startDate": "2026-11-28",
+    "endDate": "2027-01-03",
+    "venue": "Wolverhampton Grand Theatre"
   },
   {
     "id": "rev_1795788119243",
@@ -59,7 +62,10 @@
     "rank": 2,
     "status": "published",
     "dateDrafted": "2026-11-27T14:01:44.506Z",
-    "dateModified": "2026-11-27T14:33:20.877Z"
+    "dateModified": "2026-11-27T14:33:20.877Z",
+    "startDate": "2026-11-27",
+    "endDate": "2027-01-04",
+    "venue": "Lichfield Garrick Theatre"
   },
   {
     "id": "rev_1795621175048",
@@ -96,7 +102,10 @@
     "rank": 3,
     "status": "published",
     "dateDrafted": "2026-11-25T15:39:07.966Z",
-    "dateModified": "2026-11-25T15:39:07.966Z"
+    "dateModified": "2026-11-25T15:39:07.966Z",
+    "startDate": "2026-11-18",
+    "endDate": "2027-01-17",
+    "venue": "Birmingham Rep"
   },
   {
     "id": "rev_1793552815432",
@@ -134,7 +143,10 @@
     "rank": 4,
     "status": "published",
     "dateDrafted": "2026-11-01T17:06:29.614Z",
-    "dateModified": "2026-11-01T17:06:29.614Z"
+    "dateModified": "2026-11-01T17:06:29.614Z",
+    "startDate": "2026-10-20",
+    "endDate": "2026-11-08",
+    "venue": "Birmingham Rep"
   },
   {
     "id": "rev_1793803437192",
@@ -165,7 +177,10 @@
     "rank": 5,
     "status": "published",
     "dateDrafted": "2026-11-04T14:43:54.631Z",
-    "dateModified": "2026-11-04T15:47:03.007Z"
+    "dateModified": "2026-11-04T15:47:03.007Z",
+    "startDate": "2026-11-03",
+    "endDate": "2026-11-14",
+    "venue": "The Alexandra, Birmingham"
   },
   {
     "id": "rev_1793187055829",
@@ -199,7 +214,10 @@
     "rank": 6,
     "status": "published",
     "dateDrafted": "2026-10-28T11:30:39.414Z",
-    "dateModified": "2026-10-28T11:33:43.968Z"
+    "dateModified": "2026-10-28T11:33:43.968Z",
+    "startDate": "2026-10-27",
+    "endDate": "2026-10-31",
+    "venue": "Birmingham Rep"
   },
   {
     "id": "rev_1791393598970",
@@ -234,7 +252,10 @@
     "rank": 7,
     "status": "published",
     "dateDrafted": "2026-10-07T17:19:30.191Z",
-    "dateModified": "2026-10-07T17:25:29.886Z"
+    "dateModified": "2026-10-07T17:25:29.886Z",
+    "startDate": "2026-10-06",
+    "endDate": "2026-10-17",
+    "venue": "The Alexandra, Birmingham"
   },
   {
     "id": "rev_1788012237086",
@@ -263,7 +284,10 @@
     "tipsHtml": "<ul><li><b>Running time</b>: 1hr 30mins (incl. Interval)</li><li>Great introduction to theatre for younger audiences.</li><li><b>Ear-defenders recommended</b>, for anticipation of upcoming explosion of villain's ticking time bomb.</li><li>Music used to create <b>suspense</b>.</li></ul>",
     "rank": 8,
     "status": "published",
-    "order": 8
+    "order": 8,
+    "startDate": "2026-08-15",
+    "endDate": "2026-08-30",
+    "venue": "Wolverhampton Grand Theatre"
   },
   {
     "id": "rev_1788079544482",
@@ -295,7 +319,10 @@
     "tipsHtml": "<ul><li><b>Running Time &amp; Interval:</b> Approximately 2 hours 45 minutes, including a 20-minute interval.&nbsp;</li><li><b>Age Suitability &amp; Mature Themes: </b>Strongly recommended for ages 14+ due to intense psychological horror, dark themes, and stage violence.&nbsp;</li><li><b>Visuals &amp; Staging:</b> Heavy atmospheric mist/haze effects and dramatic high-contrast lighting; sudden sharp lighting cues accompany moments in the barber's chair.&nbsp;</li><li><b>Audio Profile: </b>Menacing choral peaks and loud orchestral crescendos; ear defenders recommended for sound-sensitive theatregoers.&nbsp;</li><li><b>Sensory Preparation:</b> The monochrome staging and mist create high visual immersion—familiarisation with Sondheim's score beforehand helps prepare for intense dramatic sequences.</li></ul>",
     "rank": 9,
     "status": "published",
-    "order": 9
+    "order": 9,
+    "startDate": "2026-09-18",
+    "endDate": "2026-10-10",
+    "venue": "Birmingham Rep"
   },
   {
     "id": "rev_1788013771018",
@@ -325,7 +352,10 @@
     "tipsHtml": "<li><p data-path-to-node=\"27,0,0\"><b data-path-to-node=\"27,0,0\" data-index-in-node=\"0\">Running Time:</b> 1 hour 30 minutes, including interval.</p></li><li><p data-path-to-node=\"27,1,0\"><b data-path-to-node=\"27,1,0\" data-index-in-node=\"0\">Pacing &amp; ADHD Strategy:</b> Fast-paced and high energy throughout. The small ensemble cast of six seamlessly swaps between multiple characters and dynamically moves scenery, keeping focus sharp and transitions engaging.</p></li><li><p data-path-to-node=\"27,2,0\"><b data-path-to-node=\"27,2,0\" data-index-in-node=\"0\">Sensory &amp; Sound:</b> Watch out for sudden auditory surprises—the toddler puppet bursts into action with a loud whistle during a quiet scene.</p></li><li><p data-path-to-node=\"27,3,0\"><b data-path-to-node=\"27,3,0\" data-index-in-node=\"0\">Visual Staging &amp; Space:</b> Colourful scenery transitions between home, school, and mosques, with dynamic visual effects such as closing walls used to portray feeling crowded on the London Tube.</p></li><li><p data-path-to-node=\"27,4,0\"><b data-path-to-node=\"27,4,0\" data-index-in-node=\"0\">Puppetry:</b> Engaging, humorous puppetry brings to life a friendly dragon, giant cheese, and walking food.</p></li><li><p data-path-to-node=\"27,5,0\"><b data-path-to-node=\"27,5,0\" data-index-in-node=\"0\">Content &amp; Dialogue Advisory:</b> Explores racism, Islamophobia, bullying, and anxiety around fitting in. Features jarring moments where children repeat racial slurs heard from adults (including references to women looking like letterboxes/bank robbers), handled sensitively and age-appropriately to prompt family discussions for ages 7+.</p></li>",
     "rank": 10,
     "status": "published",
-    "order": 10
+    "order": 10,
+    "startDate": "2026-06-10",
+    "endDate": "2026-06-28",
+    "venue": "Birmingham Rep"
   },
   {
     "id": "rev_boy_back_class",
@@ -360,7 +390,10 @@
     ],
     "rank": 11,
     "status": "published",
-    "order": 11
+    "order": 11,
+    "startDate": "2026-05-12",
+    "endDate": "2026-05-23",
+    "venue": "Birmingham Rep"
   },
   {
     "id": "rev_madagascar",
@@ -395,7 +428,10 @@
     ],
     "rank": 12,
     "status": "published",
-    "order": 12
+    "order": 12,
+    "startDate": "2026-04-14",
+    "endDate": "2026-04-25",
+    "venue": "Birmingham Rep"
   },
   {
     "id": "rev_black_power_desk",
@@ -428,6 +464,9 @@
     ],
     "rank": 13,
     "status": "published",
-    "order": 13
+    "order": 13,
+    "startDate": "2026-09-01",
+    "endDate": "2026-09-19",
+    "venue": "Birmingham Hippodrome"
   }
 ]

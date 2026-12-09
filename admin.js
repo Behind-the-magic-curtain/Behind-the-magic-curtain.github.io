@@ -92,7 +92,35 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
     });
+
+    updateStandfirstCounter('rev-summary', 'rev-summary-counter');
+    updateStandfirstCounter('news-summary', 'news-summary-counter');
 });
+
+function updateStandfirstCounter(inputId, counterId, advisedLimit = 200) {
+    const inputEl = document.getElementById(inputId);
+    const counterEl = document.getElementById(counterId);
+    if (!inputEl || !counterEl) return;
+    const len = (inputEl.value || '').length;
+    const remaining = advisedLimit - len;
+    if (remaining > 20) {
+        counterEl.textContent = `${remaining} characters remaining (advised)`;
+        counterEl.style.background = '#f0fdfa';
+        counterEl.style.color = '#0f766e';
+        counterEl.style.borderColor = '#99f6e4';
+    } else if (remaining >= 0) {
+        counterEl.textContent = `${remaining} characters remaining (advised)`;
+        counterEl.style.background = '#fffbeb';
+        counterEl.style.color = '#b45309';
+        counterEl.style.borderColor = '#fde68a';
+    } else {
+        counterEl.textContent = `${remaining} characters (over 200 advised)`;
+        counterEl.style.background = '#fef2f2';
+        counterEl.style.color = '#b91c1c';
+        counterEl.style.borderColor = '#fecaca';
+    }
+}
+window.updateStandfirstCounter = updateStandfirstCounter;
 
 function setupDropZones() {
     const zones = [
@@ -1722,6 +1750,7 @@ function enterEditReview(id) {
     document.getElementById('tag-mature').checked = !!item.tags?.mature;
     document.getElementById('rev-image-alt').value = item.altText || '';
     document.getElementById('rev-summary').value = item.summary || '';
+    updateStandfirstCounter('rev-summary', 'rev-summary-counter');
     document.getElementById('wysiwyg-content').innerHTML = item.bodyHtml || '<p></p>';
     
     if (item.tipsHtml) {
@@ -1832,6 +1861,7 @@ function enterEditNews(id) {
     document.getElementById('news-category').value = item.category || 'Theatre News';
     document.getElementById('news-author').value = item.author || 'Katy Rose Meaney';
     document.getElementById('news-summary').value = item.summary || '';
+    updateStandfirstCounter('news-summary', 'news-summary-counter');
     document.getElementById('news-body-wysiwyg').innerHTML = item.bodyHtml || '';
     document.getElementById('news-details-wysiwyg').innerHTML = item.detailsHtml || '';
     const isDraft = item.status === 'draft';
@@ -1934,6 +1964,8 @@ function cancelEditMode() {
     editMode = false;
     document.getElementById('edit-banner').style.display = 'none';
     document.querySelectorAll('form').forEach(f => f.reset());
+    updateStandfirstCounter('rev-summary', 'rev-summary-counter');
+    updateStandfirstCounter('news-summary', 'news-summary-counter');
 
     document.getElementById('rev-edit-id').value = '';
     document.getElementById('wo-edit-id').value = '';
@@ -2998,6 +3030,84 @@ ${xmlEntries}
 `;
 }
 
+function buildCompleteRssXml({ reviews = [], news = [] } = {}) {
+    const feedItems = [];
+
+    (news || []).forEach(n => {
+        if (!n || n.status === 'draft' || !n.slug) return;
+        const isoDate = n.datePublished || n.dateModified || n.dateDrafted || '2026-11-25T12:00:00Z';
+        const dt = new Date(isoDate);
+        const pubDate = !isNaN(dt.getTime()) ? dt.toUTCString() : new Date('2026-11-25T12:00:00Z').toUTCString();
+        const sortTs = !isNaN(dt.getTime()) ? dt.getTime() : 0;
+        const link = `https://behindthemagiccurtain.co.uk/${n.slug}`;
+        const desc = buildCleanMetaDescription(n.summary, 220);
+        const imgFile = (n.mainImage || 'news-default.webp').replace(/^images\//, '');
+        const imgUrl = `https://behindthemagiccurtain.co.uk/images/${imgFile}`;
+        feedItems.push({
+            title: n.title || 'Midlands Theatre News',
+            link,
+            guid: link,
+            pubDate,
+            sortTs,
+            category: n.category || 'Theatre News',
+            author: `hello@behindthemagiccurtain.co.uk (${n.author || 'Katy Rose Meaney'})`,
+            description: desc,
+            imageUrl: imgUrl
+        });
+    });
+
+    (reviews || []).forEach(r => {
+        if (!r || r.status === 'draft' || !r.slug) return;
+        const isoDate = r.dateDrafted || r.dateModified || '2026-11-25T12:00:00Z';
+        const dt = new Date(isoDate);
+        const pubDate = !isNaN(dt.getTime()) ? dt.toUTCString() : new Date('2026-11-25T12:00:00Z').toUTCString();
+        const sortTs = !isNaN(dt.getTime()) ? dt.getTime() : 0;
+        const link = `https://behindthemagiccurtain.co.uk/${r.slug}`;
+        const desc = buildCleanMetaDescription(r.summary, 220);
+        const imgFile = (r.mainImage || 'logo.webp').replace(/^images\//, '');
+        const imgUrl = `https://behindthemagiccurtain.co.uk/images/${imgFile}`;
+        feedItems.push({
+            title: `${r.title} Review & Sensory Guide`,
+            link,
+            guid: link,
+            pubDate,
+            sortTs,
+            category: 'Theatre Reviews',
+            author: 'hello@behindthemagiccurtain.co.uk (Katy Rose Meaney)',
+            description: desc,
+            imageUrl: imgUrl
+        });
+    });
+
+    feedItems.sort((a, b) => b.sortTs - a.sortTs);
+    const lastBuildDate = feedItems.length > 0 ? feedItems[0].pubDate : new Date().toUTCString();
+
+    const itemsXml = feedItems.map(item => `    <item>
+      <title>${escapeGuideTemplateHtml(item.title)}</title>
+      <link>${escapeGuideTemplateHtml(item.link)}</link>
+      <guid isPermaLink="true">${escapeGuideTemplateHtml(item.guid)}</guid>
+      <pubDate>${escapeGuideTemplateHtml(item.pubDate)}</pubDate>
+      <category>${escapeGuideTemplateHtml(item.category)}</category>
+      <author>${escapeGuideTemplateHtml(item.author)}</author>
+      <description>${escapeGuideTemplateHtml(item.description)}</description>
+      <enclosure url="${escapeGuideTemplateHtml(item.imageUrl)}" type="image/webp" length="0" />
+    </item>`).join('\n');
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Behind the Magic Curtain | Midlands Family Theatre News &amp; Sensory Reviews</title>
+    <link>https://behindthemagiccurtain.co.uk/</link>
+    <description>Inclusive West Midlands family theatre news, sensory-friendly show reviews, relaxed performance guides, and neurodivergent family days out.</description>
+    <language>en-gb</language>
+    <lastBuildDate>${escapeGuideTemplateHtml(lastBuildDate)}</lastBuildDate>
+    <atom:link href="https://behindthemagiccurtain.co.uk/rss.xml" rel="self" type="application/rss+xml" />
+${itemsXml}
+  </channel>
+</rss>
+`;
+}
+
 async function fetchTextFile(owner, repo, token, path) {
     const bust = `_cb=${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
     const separator = path.includes('?') ? '&' : '?';
@@ -3262,6 +3372,9 @@ async function syncRepositorySitemap(creds, overrides = {}) {
 
         const sitemapXml = buildCompleteSitemapXml({ reviews, news, guides });
         await commitGitHubFile(creds.owner, creds.repo, creds.token, 'sitemap.xml', btoa(unescape(encodeURIComponent(sitemapXml))), 'Auto-update sitemap.xml with live published pages');
+
+        const rssXml = buildCompleteRssXml({ reviews, news });
+        await commitGitHubFile(creds.owner, creds.repo, creds.token, 'rss.xml', btoa(unescape(encodeURIComponent(rssXml))), 'Auto-update rss.xml with live published News and Reviews');
 
         if (overrides.reviews) await syncStaticHubArchive(creds, 'reviews', reviews);
         if (overrides.news) await syncStaticHubArchive(creds, 'news', news);
@@ -3662,6 +3775,159 @@ ${pagesHtml}
 }
 window.buildFullGuidePageHtml = buildFullGuidePageHtml;
 
+function buildCleanMetaDescription(rawSummary, maxLen = 220) {
+    const text = String(rawSummary || '').trim();
+    if (!text) return 'Sensory-friendly family theatre reviews, news, and accessibility guides across the West Midlands from Behind the Magic Curtain.';
+    const firstPara = text.split(/\n\s*\n|\r?\n/).map(p => p.replace(/\s+/g, ' ').trim()).find(Boolean) || text.replace(/\s+/g, ' ').trim();
+    if (firstPara.length <= maxLen) return firstPara;
+    const sliced = firstPara.slice(0, maxLen);
+    const lastSpace = sliced.lastIndexOf(' ');
+    return (lastSpace > 120 ? sliced.slice(0, lastSpace) : sliced).replace(/[.,;:\s]+$/, '') + '...';
+}
+
+function resolveReviewTheaterEventSchema(d, cleanSummary, accessFeatures = []) {
+    const venues = [
+        {
+            match: ['wolverhampton grand', 'grand theatre'],
+            name: 'Wolverhampton Grand Theatre',
+            streetAddress: 'Lichfield Street',
+            addressLocality: 'Wolverhampton',
+            addressRegion: 'West Midlands',
+            postalCode: 'WV1 1DE',
+            url: 'https://www.grandtheatre.co.uk/'
+        },
+        {
+            match: ['lichfield garrick', 'garrick'],
+            name: 'Lichfield Garrick Theatre',
+            streetAddress: 'Castle Dyke',
+            addressLocality: 'Lichfield',
+            addressRegion: 'Staffordshire',
+            postalCode: 'WS13 6HR',
+            url: 'https://www.lichfieldgarrick.com/'
+        },
+        {
+            match: ['the alexandra', 'alexandra theatre'],
+            name: 'The Alexandra, Birmingham',
+            streetAddress: 'Suffolk Street Queensway',
+            addressLocality: 'Birmingham',
+            addressRegion: 'West Midlands',
+            postalCode: 'B5 4DS',
+            url: 'https://www.atgtickets.com/venues/the-alexandra-birmingham/'
+        },
+        {
+            match: ['hippodrome', 'patrick studio'],
+            name: 'Birmingham Hippodrome',
+            streetAddress: 'Hurst Street, Southside',
+            addressLocality: 'Birmingham',
+            addressRegion: 'West Midlands',
+            postalCode: 'B5 4TB',
+            url: 'https://www.birminghamhippodrome.com/'
+        },
+        {
+            match: ['midlands arts centre', 'mac birmingham', 'cannon hill'],
+            name: 'Midlands Arts Centre (MAC)',
+            streetAddress: 'Cannon Hill Park',
+            addressLocality: 'Birmingham',
+            addressRegion: 'West Midlands',
+            postalCode: 'B12 9QH',
+            url: 'https://macbirmingham.co.uk/'
+        },
+        {
+            match: ['belgrade theatre', 'belgrade'],
+            name: 'Belgrade Theatre',
+            streetAddress: 'Belgrade Square, Corporation Street',
+            addressLocality: 'Coventry',
+            addressRegion: 'West Midlands',
+            postalCode: 'CV1 1GS',
+            url: 'https://www.belgrade.co.uk/'
+        },
+        {
+            match: ['warwick arts centre'],
+            name: 'Warwick Arts Centre',
+            streetAddress: 'University of Warwick',
+            addressLocality: 'Coventry',
+            addressRegion: 'West Midlands',
+            postalCode: 'CV4 7AL',
+            url: 'https://www.warwickartscentre.co.uk/'
+        },
+        {
+            match: ['stafford gatehouse', 'gatehouse theatre'],
+            name: 'Stafford Gatehouse Theatre',
+            streetAddress: 'Eastgate Street',
+            addressLocality: 'Stafford',
+            addressRegion: 'Staffordshire',
+            postalCode: 'ST16 2LT',
+            url: 'https://www.gatehousetheatre.co.uk/'
+        },
+        {
+            match: ['birmingham rep', 'the rep', 'centenary square'],
+            name: 'Birmingham Rep',
+            streetAddress: '6 Centenary Square, Broad Street',
+            addressLocality: 'Birmingham',
+            addressRegion: 'West Midlands',
+            postalCode: 'B1 2EP',
+            url: 'https://www.birmingham-rep.co.uk/'
+        }
+    ];
+    const primaryHaystack = `${d.slug || ''} ${d.title || ''} ${d.subtitle || ''} ${d.summary || ''}`.toLowerCase();
+    const secondaryHaystack = `${d.bodyHtml || ''}`.toLowerCase();
+    const venue = venues.find(v => v.match.some(k => primaryHaystack.includes(k)))
+        || venues.find(v => v.match.some(k => secondaryHaystack.includes(k)))
+        || venues[venues.length - 1];
+    const baseDateStr = (d.startDate || d.dateDrafted || d.dateModified || '2026-11-25').substring(0, 10);
+    let endDateStr = d.endDate ? String(d.endDate).substring(0, 10) : '';
+    if (!endDateStr) {
+        const dt = new Date(`${baseDateStr}T12:00:00Z`);
+        if (!isNaN(dt.getTime())) {
+            dt.setUTCDate(dt.getUTCDate() + 28);
+            endDateStr = dt.toISOString().substring(0, 10);
+        } else {
+            endDateStr = baseDateStr;
+        }
+    }
+
+    return {
+        "@type": "TheaterEvent",
+        "name": d.title,
+        "description": buildCleanMetaDescription(cleanSummary, 220),
+        "startDate": baseDateStr,
+        "endDate": endDateStr,
+        "eventStatus": "https://schema.org/EventScheduled",
+        "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+        "image": [`https://behindthemagiccurtain.co.uk/images/${d.mainImage}`],
+        "location": {
+            "@type": "Place",
+            "name": venue.name,
+            "address": {
+                "@type": "PostalAddress",
+                "streetAddress": venue.streetAddress,
+                "addressLocality": venue.addressLocality,
+                "addressRegion": venue.addressRegion,
+                "postalCode": venue.postalCode,
+                "addressCountry": "GB"
+            }
+        },
+        "performer": {
+            "@type": "PerformingGroup",
+            "name": `${d.title} Cast & Production Company`
+        },
+        "organizer": {
+            "@type": "Organization",
+            "name": venue.name,
+            "url": venue.url
+        },
+        "offers": {
+            "@type": "Offer",
+            "url": venue.url,
+            "price": "15.00",
+            "priceCurrency": "GBP",
+            "availability": "https://schema.org/InStock",
+            "validFrom": baseDateStr
+        },
+        ...(accessFeatures.length > 0 && { "accessibilityFeature": [...new Set(accessFeatures)] })
+    };
+}
+
 function buildFullNewsPageHtml(d, allNews = null) {
     const isDraft = d.status === 'draft' || !d.datePublished;
     const formattedDate = d.datePublished 
@@ -3670,6 +3936,7 @@ function buildFullNewsPageHtml(d, allNews = null) {
     const canonicalUrl = `https://behindthemagiccurtain.co.uk/${d.slug}`;
     const robotsDirective = isDraft ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1';
     const cleanSummary = (d.summary || '').replace(/\s+/g, ' ').trim();
+    const metaDesc = buildCleanMetaDescription(d.summary, 220);
     
     let gallerySection = '';
     if (d.galleryImages && Array.isArray(d.galleryImages) && d.galleryImages.length > 0) {
@@ -3698,6 +3965,9 @@ function buildFullNewsPageHtml(d, allNews = null) {
         </article>`;
     }
 
+    const schemaDatePublished = d.datePublished || d.dateDrafted || d.dateModified || new Date().toISOString();
+    const schemaDateModified = d.dateModified || schemaDatePublished;
+
     const newsSchema = JSON.stringify({
         "@context": "https://schema.org",
         "@graph": [
@@ -3716,13 +3986,14 @@ function buildFullNewsPageHtml(d, allNews = null) {
                 "mainEntityOfPage": canonicalUrl,
                 "headline": d.title,
                 "image": [`https://behindthemagiccurtain.co.uk/images/${d.mainImage}`],
-                "datePublished": d.datePublished,
-                "dateModified": d.dateModified,
+                "datePublished": schemaDatePublished,
+                "dateModified": schemaDateModified,
                 "inLanguage": "en-GB",
                 "author": [{
                     "@type": "Person",
                     "name": d.author,
-                    "jobTitle": "Theatre Critic & Features Writer"
+                    "jobTitle": "Theatre Critic & Features Writer",
+                    "url": "https://behindthemagiccurtain.co.uk/about.html"
                 }],
                 "publisher": {
                     "@type": "Organization",
@@ -3733,7 +4004,7 @@ function buildFullNewsPageHtml(d, allNews = null) {
                         "url": "https://behindthemagiccurtain.co.uk/images/logo.webp"
                     }
                 },
-                "description": cleanSummary
+                "description": metaDesc
             }
         ]
     });
@@ -3753,19 +4024,24 @@ function buildFullNewsPageHtml(d, allNews = null) {
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="icon" href="/favicon.ico">
 
-    <meta name="description" content="${escapeGuideTemplateHtml(cleanSummary)}">
+    <meta name="description" content="${escapeGuideTemplateHtml(metaDesc)}">
     <meta name="robots" content="${robotsDirective}">
     <link rel="canonical" href="${canonicalUrl}">
+    <link rel="alternate" type="application/rss+xml" title="Behind the Magic Curtain News &amp; Reviews RSS Feed" href="https://behindthemagiccurtain.co.uk/rss.xml">
     <meta property="og:type" content="article">
     <meta property="og:site_name" content="Behind the Magic Curtain">
     <meta property="og:locale" content="en_GB">
     <meta property="og:url" content="${canonicalUrl}">
     <meta property="og:title" content="${escapeGuideTemplateHtml(d.title)} | Behind the Magic Curtain">
-    <meta property="og:description" content="${escapeGuideTemplateHtml(cleanSummary)}">
+    <meta property="og:description" content="${escapeGuideTemplateHtml(metaDesc)}">
     <meta property="og:image" content="https://behindthemagiccurtain.co.uk/images/${escapeGuideTemplateHtml(d.mainImage)}">
+    <meta property="article:published_time" content="${escapeGuideTemplateHtml(schemaDatePublished)}">
+    <meta property="article:modified_time" content="${escapeGuideTemplateHtml(schemaDateModified)}">
+    <meta property="article:section" content="${escapeGuideTemplateHtml(d.category || 'Theatre News')}">
+    <meta property="article:author" content="https://behindthemagiccurtain.co.uk/about.html">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="${escapeGuideTemplateHtml(d.title)} | Behind the Magic Curtain">
-    <meta name="twitter:description" content="${escapeGuideTemplateHtml(cleanSummary)}">
+    <meta name="twitter:description" content="${escapeGuideTemplateHtml(metaDesc)}">
     <meta name="twitter:image" content="https://behindthemagiccurtain.co.uk/images/${escapeGuideTemplateHtml(d.mainImage)}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3796,12 +4072,13 @@ function buildFullNewsPageHtml(d, allNews = null) {
                     <time datetime="${d.datePublished}" style="font-size:0.85rem; color:var(--color-text-light);"><i class="fa-regular fa-clock"></i> ${formattedDate}</time>
                 </div>
                 <h1>${escapeGuideTemplateHtml(d.title)}</h1>
+                ${cleanSummary ? `<p class="news-standfirst">${escapeGuideTemplateHtml(cleanSummary)}</p>` : ''}
                 <p style="font-size:1.15rem; color:var(--color-text-light); margin-top:12px;">By <strong>${escapeGuideTemplateHtml(d.author)}</strong></p>
             </div>
         </section>
         <section class="page-content">
             <div class="container content-article">
-                <img src="images/${d.mainImage}" alt="${escapeGuideTemplateHtml(d.title)}" class="review-main-image" loading="lazy">
+                <img src="images/${d.mainImage}" alt="${escapeGuideTemplateHtml(d.title)}" class="review-main-image" fetchpriority="high" decoding="async">
                 ${d.bodyHtml}
                 ${gallerySection}
                 ${detailsCardSection}
@@ -3826,6 +4103,7 @@ function buildFullReviewPageHtml(d, allReviews = null) {
     const isDraft = d.status === 'draft';
     const robotsDirective = isDraft ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1';
     const cleanSummary = (d.summary || '').replace(/\s+/g, ' ').trim();
+    const metaDesc = buildCleanMetaDescription(d.summary, 220);
 
     let tags = `<span class="tag tag-age">${escapeGuideTemplateHtml(d.age)}</span>`;
     if (d.tags?.adhd) tags += `\n<span class="tag tag-adhd">Sensory Strategy</span>`;
@@ -3890,7 +4168,8 @@ function buildFullReviewPageHtml(d, allReviews = null) {
                 "author": {
                     "@type": "Person",
                     "name": "Katy Rose Meaney",
-                    "jobTitle": "Theatre Critic & Features Writer"
+                    "jobTitle": "Theatre Critic & Features Writer",
+                    "url": "https://behindthemagiccurtain.co.uk/about.html"
                 },
                 "publisher": {
                     "@type": "Organization",
@@ -3901,21 +4180,7 @@ function buildFullReviewPageHtml(d, allReviews = null) {
                         "url": "https://behindthemagiccurtain.co.uk/images/logo.webp"
                     }
                 },
-                "itemReviewed": {
-                    "@type": "TheaterEvent",
-                    "name": d.title,
-                    "image": `https://behindthemagiccurtain.co.uk/images/${d.mainImage}`,
-                    "location": {
-                        "@type": "Place",
-                        "name": "West Midlands Theatre Venue",
-                        "address": {
-                            "@type": "PostalAddress",
-                            "addressRegion": "West Midlands",
-                            "addressCountry": "UK"
-                        }
-                    },
-                    ...(accessFeatures.length > 0 && { "accessibilityFeature": [...new Set(accessFeatures)] })
-                },
+                "itemReviewed": resolveReviewTheaterEventSchema(d, cleanSummary, accessFeatures),
                 "reviewRating": {
                     "@type": "Rating",
                     "ratingValue": d.rating,
@@ -3940,19 +4205,24 @@ function buildFullReviewPageHtml(d, allReviews = null) {
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="icon" href="/favicon.ico">
 
-    <meta name="description" content="${escapeGuideTemplateHtml(cleanSummary)}">
+    <meta name="description" content="${escapeGuideTemplateHtml(metaDesc)}">
     <meta name="robots" content="${robotsDirective}">
     <link rel="canonical" href="${canonicalUrl}">
+    <link rel="alternate" type="application/rss+xml" title="Behind the Magic Curtain News &amp; Reviews RSS Feed" href="https://behindthemagiccurtain.co.uk/rss.xml">
     <meta property="og:type" content="article">
     <meta property="og:site_name" content="Behind the Magic Curtain">
     <meta property="og:locale" content="en_GB">
     <meta property="og:url" content="${canonicalUrl}">
     <meta property="og:title" content="${escapeGuideTemplateHtml(d.title)} Review & Sensory Guide | Behind the Magic Curtain">
-    <meta property="og:description" content="${escapeGuideTemplateHtml(cleanSummary)}">
+    <meta property="og:description" content="${escapeGuideTemplateHtml(metaDesc)}">
     <meta property="og:image" content="https://behindthemagiccurtain.co.uk/images/${escapeGuideTemplateHtml(d.mainImage)}">
+    <meta property="article:published_time" content="${escapeGuideTemplateHtml((d.dateDrafted || d.dateModified || '2026-11-25').substring(0, 10))}">
+    <meta property="article:modified_time" content="${escapeGuideTemplateHtml((d.dateModified || d.dateDrafted || '2026-11-25').substring(0, 10))}">
+    <meta property="article:section" content="Theatre Reviews">
+    <meta property="article:author" content="https://behindthemagiccurtain.co.uk/about.html">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="${escapeGuideTemplateHtml(d.title)} Review & Sensory Guide | Behind the Magic Curtain">
-    <meta name="twitter:description" content="${escapeGuideTemplateHtml(cleanSummary)}">
+    <meta name="twitter:description" content="${escapeGuideTemplateHtml(metaDesc)}">
     <meta name="twitter:image" content="https://behindthemagiccurtain.co.uk/images/${escapeGuideTemplateHtml(d.mainImage)}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3989,7 +4259,7 @@ function buildFullReviewPageHtml(d, allReviews = null) {
         </section>
         <section class="page-content">
             <div class="container content-article">
-                <img src="images/${d.mainImage}" alt="${escapeGuideTemplateHtml(d.altText || d.title)}" class="review-main-image" loading="lazy">
+                <img src="images/${d.mainImage}" alt="${escapeGuideTemplateHtml(d.altText || d.title)}" class="review-main-image" fetchpriority="high" decoding="async">
                 <h2>Our Family Verdict</h2>
                 ${d.bodyHtml}
                 ${gallerySection}
