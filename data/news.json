@@ -1,23 +1,5 @@
 [
   {
-    "id": "news_1796829704080",
-    "title": "Hippodrome Raises Record £94k for Creative Learning",
-    "slug": "hippodrome-raises-record-94k-creative-learning.html",
-    "category": "Theatre Spotlight",
-    "author": "Katy Rose Meaney",
-    "summary": "Birmingham Hippodrome raised a record £94,000 during the Big Give Christmas Challenge for the Hippodrome Education Network, reaching 30,000 young people across 29 schools and colleges each year. For families—especially those with neurodivergent children—creative learning brings vital confidence both in and out of the classroom.",
-    "bodyHtml": "For years, we have loved everything Birmingham Hippodrome brings to the Midlands, from Birmingham Weekender and Chinese New Year celebrations to West End tours and festive pantos—its support for Birmingham is second to none.&nbsp;<div><br></div><div>That commitment shines just as brightly off-stage through the <b>Hippodrome Education Network (HEN),</b> which just raised a record-breaking <b>£94,000</b> in the Big Give Christmas Challenge to support 30,000 young people across 29 Birmingham schools and colleges each year. As a proud parent of a child diagnosed with ADHD and another navigating the assessment pathway, seeing creative learning and performing arts championed in schools feels deeply personal—because creative expression is a vital milestone that changes how young people learn, connect, and thrive day to day.</div><div><br></div><div><i>Photo credit: Simon Hadley.</i></div>",
-    "detailsHtml": "<h3>Links &amp; Additional Details</h3><blockquote><p><b>Fundraising &amp; Key Details</b></p><ul><li><p><b>Support the Campaign:</b> Visit the <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://www.birminghamhippodrome.com/giveandjoin-2/?utm_source=behindthemagiccurtain&amp;utm_medium=website&amp;utm_campaign=hippodrome_hen_big_give&amp;utm_content=news_story\">Birmingham Hippodrome Support &amp; Giving Page</a> to learn how to support HEN and future creative learning initiatives.</p></li><li><p><b>Big Give Challenge Dates:</b> Ran from Tuesday 1 December to Tuesday 8 December (UK's largest collaborative match-funding campaign).</p></li><li><p><b>Match Funding:</b> Total of £94,000 includes online and offline donations, Gift Aid, and match funding from Big Give Champion, The Swann Foundation.</p></li><li><p><b>Programme Reach:</b> Celebrates 10 years of HEN, reaching 30,000 young people annually across 29 primary, secondary, and SEN partner schools and colleges in Birmingham.</p></li><li><p><b>What HEN Provides:</b> Trained Hippodrome Learning Artist practitioners leading term-time curriculum workshops, subsidised show tickets, outdoor festival connections, work experience, and skills development.</p></li></ul></blockquote>",
-    "mainImage": "hippodrome-24-3-2026-024.webp",
-    "galleryImages": [],
-    "dateDrafted": "2026-12-09T15:21:41.082Z",
-    "datePublished": "2026-12-09T15:21:41.082Z",
-    "dateModified": "2026-12-09T15:21:41.082Z",
-    "status": "published",
-    "order": 1,
-    "rank": 1
-  },
-  {
     "id": "news_1789681983778",
     "title": "Surviving and Thriving at the Panto: A Neurodivergent Family Guide to Festive Theatre 2026",
     "slug": "neurodivergent-family-pantomime-guide-relaxed-performances-2026.html",
@@ -32,8 +14,26 @@
     "datePublished": null,
     "dateModified": "2026-11-27T12:46:29.043Z",
     "status": "draft",
-    "order": 2,
+    "order": 1,
     "rank": 1000
+  },
+  {
+    "id": "news_1796829704080",
+    "title": "Hippodrome Raises Record £94k for Creative Learning",
+    "slug": "hippodrome-raises-record-94k-creative-learning.html",
+    "category": "Theatre Spotlight",
+    "author": "Katy Rose Meaney",
+    "summary": "Birmingham Hippodrome raised a record £94,000 during the Big Give Christmas Challenge for the Hippodrome Education Network, reaching 30,000 young people across 29 schools and colleges each year. For families—especially those with neurodivergent children—creative learning brings vital confidence both in and out of the classroom.",
+    "bodyHtml": "For years, we have loved everything Birmingham Hippodrome brings to the Midlands, from Birmingham Weekender and Chinese New Year celebrations to West End tours and festive pantos—its support for Birmingham is second to none.&nbsp;<div><br></div><div>That commitment shines just as brightly off-stage through the <b>Hippodrome Education Network (HEN),</b> which just raised a record-breaking <b>£94,000</b> in the Big Give Christmas Challenge to support 30,000 young people across 29 Birmingham schools and colleges each year. As a proud parent of a child diagnosed with ADHD and another navigating the assessment pathway, seeing creative learning and performing arts championed in schools feels deeply personal—because creative expression is a vital milestone that changes how young people learn, connect, and thrive day to day.</div><div><br></div><div><i>Photo credit: Simon Hadley.</i></div>",
+    "detailsHtml": "<h3>Links &amp; Additional Details</h3><blockquote><p><b>Fundraising &amp; Key Details</b></p><ul><li><p><b>Support the Campaign:</b> Visit the <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://www.birminghamhippodrome.com/giveandjoin-2/?utm_source=behindthemagiccurtain&amp;utm_medium=website&amp;utm_campaign=hippodrome_hen_big_give&amp;utm_content=news_story\">Birmingham Hippodrome Support &amp; Giving Page</a> to learn how to support HEN and future creative learning initiatives.</p></li><li><p><b>Big Give Challenge Dates:</b> Ran from Tuesday 1 December to Tuesday 8 December (UK's largest collaborative match-funding campaign).</p></li><li><p><b>Match Funding:</b> Total of £94,000 includes online and offline donations, Gift Aid, and match funding from Big Give Champion, The Swann Foundation.</p></li><li><p><b>Programme Reach:</b> Celebrates 10 years of HEN, reaching 30,000 young people annually across 29 primary, secondary, and SEN partner schools and colleges in Birmingham.</p></li><li><p><b>What HEN Provides:</b> Trained Hippodrome Learning Artist practitioners leading term-time curriculum workshops, subsidised show tickets, outdoor festival connections, work experience, and skills development.</p></li></ul></blockquote>",
+    "mainImage": "hippodrome-24-3-2026-024.webp",
+    "galleryImages": [],
+    "dateDrafted": "2026-12-09T15:21:41.082Z",
+    "datePublished": "2026-12-09T15:21:41.082Z",
+    "dateModified": "2026-12-09T15:21:41.082Z",
+    "status": "published",
+    "order": 2,
+    "rank": 1
   },
   {
     "id": "news_1796742484482",
