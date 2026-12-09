@@ -3,8 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Page Not Found (404) | Behind the Magic Curtain</title>
+    <title>404: You’ve Stumbled Behind the Curtain! | Behind the Magic Curtain</title>
     <link rel="canonical" href="https://behindthemagiccurtain.co.uk/404.html">
+    <link rel="alternate" type="application/rss+xml" title="Behind the Magic Curtain News &amp; Reviews RSS Feed" href="https://behindthemagiccurtain.co.uk/rss.xml">
 
     <!-- BTMC Favicons -->
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
@@ -14,7 +15,7 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="icon" href="/favicon.ico">
 
-    <meta name="description" content="This page has left the stage. Browse Behind the Magic Curtain's Midlands theatre reviews, What's On listings, Family Guides, and neurodivergent parent tips.">
+    <meta name="description" content="Oops! You appear to have stumbled behind the curtain. Let's usher you back to the magic with Midlands family theatre reviews, What's On listings, and sensory guides.">
     <meta name="robots" content="noindex, follow">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,78 +24,252 @@
     <link rel="stylesheet" href="/style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <style>
-        .not-found-section {
-            padding: 56px 0 72px 0;
+        .backstage-404-section {
+            padding: 48px 0 80px 0;
+            background: radial-gradient(circle at 50% 0%, #fffaf2 0%, #f8f5f0 65%, #f3efe8 100%);
         }
-        .not-found-card {
-            max-width: 780px;
+        .backstage-stage-card {
+            max-width: 880px;
             margin: 0 auto;
             background: #ffffff;
-            border: 1px solid var(--color-border, #e2e8f0);
-            border-radius: 18px;
-            padding: 40px 32px;
+            border: 1px solid #e6dec8;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 16px 40px rgba(30, 20, 15, 0.08);
             text-align: center;
-            box-shadow: var(--shadow-md, 0 10px 28px rgba(15, 23, 42, 0.08));
         }
-        .not-found-kicker {
+        /* Illustrated Velvet Curtain Stage Proscenium */
+        .stage-proscenium {
+            position: relative;
+            background: linear-gradient(180deg, #1b1118 0%, #2d1824 65%, #3d212e 100%);
+            padding: 28px 24px 22px 24px;
+            color: #fff;
+            overflow: hidden;
+            border-bottom: 4px solid #d4af37;
+        }
+        .stage-spotlight-cone {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 340px;
+            height: 260px;
+            background: radial-gradient(ellipse at top, rgba(255, 226, 138, 0.34) 0%, rgba(255, 226, 138, 0.1) 55%, transparent 80%);
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+        .stage-proscenium.curtains-parted .stage-spotlight-cone {
+            transform: translateX(-50%) scaleX(1.25);
+            opacity: 1;
+        }
+        .stage-svg-wrap {
+            position: relative;
+            z-index: 2;
+            max-width: 440px;
+            margin: 0 auto 8px auto;
+        }
+        .stage-curtain-left,
+        .stage-curtain-right {
+            transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .stage-proscenium.curtains-parted .stage-curtain-left {
+            transform: translateX(-22px);
+        }
+        .stage-proscenium.curtains-parted .stage-curtain-right {
+            transform: translateX(22px);
+        }
+        .stage-kicker {
+            position: relative;
+            z-index: 2;
+            font-family: 'Raleway', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: #f5d77f;
+            margin-bottom: 6px;
+        }
+        .stage-cue-whisper {
+            position: relative;
+            z-index: 2;
+            font-size: 0.9rem;
+            color: #f8e8c8;
+            font-style: italic;
+            min-height: 1.5em;
+            margin: 6px auto 0 auto;
+            max-width: 540px;
+        }
+        .stage-rope-btn {
+            position: relative;
+            z-index: 2;
+            margin-top: 12px;
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            background: #fef2f2;
-            color: var(--color-primary, #bd2419);
-            font-weight: 700;
-            font-size: 0.85rem;
-            letter-spacing: 0.04em;
-            text-transform: uppercase;
-            padding: 6px 14px;
-            border-radius: 999px;
-            margin-bottom: 16px;
+            background: rgba(255, 255, 255, 0.12);
+            color: #fff7e0;
+            border: 1px solid rgba(245, 215, 127, 0.45);
+            border-radius: 10px;
+            padding: 7px 15px;
+            font-family: 'Poppins', sans-serif;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.18s ease, transform 0.18s ease;
         }
-        .not-found-card h1 {
+        .stage-rope-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-1px);
+        }
+        .backstage-body {
+            padding: 36px 32px 42px 32px;
+        }
+        .backstage-body h1 {
             font-family: 'Playfair Display', serif;
-            font-size: clamp(1.85rem, 3.6vw, 2.6rem);
-            color: var(--color-text, #1e293b);
-            margin: 0 0 12px 0;
+            font-size: clamp(1.9rem, 3.8vw, 2.75rem);
+            color: var(--color-primary, #800020);
+            margin: 0 auto 14px auto;
+            max-width: 680px;
+            line-height: 1.2;
+            text-wrap: balance;
         }
-        .not-found-lead {
-            color: var(--color-text-light, #475569);
-            font-size: 1.02rem;
+        .backstage-lead {
+            color: var(--color-text, #2c2523);
+            font-size: 1.08rem;
+            font-weight: 500;
             line-height: 1.65;
-            max-width: 580px;
-            margin: 0 auto 24px auto;
+            max-width: 640px;
+            margin: 0 auto 12px auto;
+        }
+        .backstage-sublead {
+            color: var(--color-text-light, #57534e);
+            font-size: 0.98rem;
+            line-height: 1.65;
+            max-width: 620px;
+            margin: 0 auto 26px auto;
         }
         .not-found-smart-banner {
             display: none;
             background: #f0fdfa;
-            border: 1.5px solid var(--color-accent, #00838f);
+            border: 1px solid #99f6e4;
             border-radius: 12px;
-            padding: 16px 20px;
-            margin: 0 auto 26px auto;
-            max-width: 560px;
+            padding: 15px 20px;
+            margin: 0 auto 24px auto;
+            max-width: 600px;
             text-align: left;
             color: #134e4a;
+            font-size: 0.94rem;
         }
-        .not-found-actions {
+        .backstage-actions {
             display: flex;
             flex-wrap: wrap;
             justify-content: center;
+            gap: 14px;
+            margin-bottom: 30px;
+        }
+        /* Instant Front-of-House Search Box */
+        .backstage-search-box {
+            max-width: 580px;
+            margin: 0 auto 32px auto;
+            background: #faf7f2;
+            border: 1px solid #e6dec8;
+            border-radius: 14px;
+            padding: 18px 20px;
+            text-align: left;
+        }
+        .backstage-search-label {
+            display: block;
+            font-family: 'Raleway', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--color-text, #2c2523);
+            margin-bottom: 8px;
+        }
+        .backstage-search-input-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .backstage-search-input-wrap i {
+            position: absolute;
+            left: 14px;
+            color: var(--color-accent, #00838f);
+            font-size: 0.95rem;
+            pointer-events: none;
+        }
+        .backstage-search-input {
+            width: 100%;
+            padding: 11px 14px 11px 40px;
+            border: 1px solid #d6cbb5;
+            border-radius: 10px;
+            font-family: 'Poppins', sans-serif;
+            font-size: 0.94rem;
+            background: #ffffff;
+            color: var(--color-text, #2c2523);
+        }
+        .backstage-search-input:focus {
+            outline: 2px solid var(--color-accent, #00838f);
+            border-color: transparent;
+        }
+        .backstage-search-results {
+            margin-top: 10px;
+            display: none;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .backstage-search-result-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
             gap: 12px;
-            margin-bottom: 34px;
+            padding: 10px 12px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            text-decoration: none;
+            color: var(--color-text, #1e293b);
+            font-size: 0.88rem;
+            font-weight: 600;
+            transition: border-color 0.15s ease, transform 0.15s ease;
+        }
+        .backstage-search-result-item:hover {
+            border-color: var(--color-accent, #00838f);
+            transform: translateX(2px);
+        }
+        .backstage-search-result-meta {
+            font-size: 0.76rem;
+            font-weight: 500;
+            color: var(--color-accent, #00838f);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .backstage-divider {
+            border: 0;
+            border-top: 1px solid #ece5d8;
+            margin: 0 0 24px 0;
+        }
+        .backstage-grid-heading {
+            font-family: 'Raleway', sans-serif;
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--color-text-light, #64748b);
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            margin: 0 0 14px 0;
         }
         .not-found-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-            gap: 14px;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px;
             text-align: left;
-            margin-top: 12px;
         }
         .not-found-link-card {
             display: flex;
             align-items: center;
             gap: 12px;
             padding: 14px 16px;
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
+            background: #fdfbf7;
+            border: 1px solid #e6dec8;
             border-radius: 12px;
             text-decoration: none;
             color: var(--color-text, #1e293b);
@@ -105,14 +280,22 @@
         .not-found-link-card:hover {
             transform: translateY(-2px);
             border-color: var(--color-accent, #00838f);
-            box-shadow: 0 6px 16px rgba(0, 131, 143, 0.12);
+            box-shadow: 0 6px 16px rgba(0, 131, 143, 0.1);
         }
         .not-found-link-card i {
-            color: var(--color-primary, #bd2419);
-            font-size: 1.05rem;
-            width: 22px;
+            color: var(--color-primary, #800020);
+            font-size: 1.08rem;
+            width: 24px;
             text-align: center;
             flex-shrink: 0;
+        }
+        @media (max-width: 640px) {
+            .backstage-404-section {
+                padding: 24px 0 56px 0;
+            }
+            .backstage-body {
+                padding: 26px 18px 30px 18px;
+            }
         }
     </style>
 </head>
@@ -137,30 +320,143 @@
     </header>
 
     <main>
-        <section class="not-found-section">
+        <section class="backstage-404-section">
             <div class="container">
-                <div class="not-found-card">
-                    <span class="not-found-kicker"><i class="fa-solid fa-masks-theater" aria-hidden="true"></i> Error 404 &bull; Curtain Closed</span>
-                    <h1>That page has left the stage</h1>
-                    <p class="not-found-lead">
-                        Sorry! The review, guide, or link you followed may have moved or finished its run. Jump back into our Midlands family theatre guides below.
-                    </p>
+                <div class="backstage-stage-card">
+                    <!-- Illustrated Velvet Curtain Proscenium -->
+                    <div class="stage-proscenium" id="stage-proscenium">
+                        <div class="stage-spotlight-cone" aria-hidden="true"></div>
+                        <p class="stage-kicker">Act 404 &middot; Backstage Detour &middot; Wrong Wing</p>
 
-                    <div id="smart-recovery-banner" class="not-found-smart-banner" role="status"></div>
+                        <div class="stage-svg-wrap" aria-hidden="true">
+                            <svg viewBox="0 0 420 185" width="100%" height="auto" role="img" aria-label="Illustrated theatre stage with velvet curtains and backstage props">
+                                <defs>
+                                    <linearGradient id="curtainRich" x1="0%" y1="0%" x2="100%" y2="0%">
+                                        <stop offset="0%" stop-color="#6b0f1a" />
+                                        <stop offset="35%" stop-color="#9e1929" />
+                                        <stop offset="70%" stop-color="#75101c" />
+                                        <stop offset="100%" stop-color="#520912" />
+                                    </linearGradient>
+                                    <linearGradient id="stageFloor" x1="0%" y1="0%" x2="0%" y2="100%">
+                                        <stop offset="0%" stop-color="#4a2c1d" />
+                                        <stop offset="100%" stop-color="#2a170e" />
+                                    </linearGradient>
+                                </defs>
 
-                    <div class="not-found-actions">
-                        <a href="/" class="btn btn-primary"><i class="fa-solid fa-house" aria-hidden="true"></i> Go to Homepage</a>
-                        <a href="/whats-on.html" class="btn btn-secondary"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> Browse What's On</a>
+                                <!-- Stage Wooden Floor -->
+                                <rect x="20" y="148" width="380" height="28" rx="4" fill="url(#stageFloor)" />
+                                <line x1="20" y1="149" x2="400" y2="149" stroke="#d4af37" stroke-width="2" opacity="0.65" />
+
+                                <!-- Spotlight Pool on Stage Floor -->
+                                <ellipse cx="210" cy="158" rx="95" ry="11" fill="#ffe58f" opacity="0.28" />
+
+                                <!-- Backstage Props in Center: Panto Crown, Magic Wand, Prop Box & Tea Mug -->
+                                <g transform="translate(145, 76)">
+                                    <!-- Wooden Prop Crate -->
+                                    <rect x="22" y="34" width="86" height="40" rx="5" fill="#8c583a" stroke="#d4af37" stroke-width="1.5" />
+                                    <line x1="22" y1="47" x2="108" y2="47" stroke="#5e3720" stroke-width="1.5" />
+                                    <line x1="22" y1="60" x2="108" y2="60" stroke="#5e3720" stroke-width="1.5" />
+                                    <rect x="36" y="42" width="58" height="16" rx="3" fill="#fffdf7" />
+                                    <text x="65" y="53" text-anchor="middle" fill="#6b0f1a" font-family="Raleway, sans-serif" font-weight="800" font-size="9">PROPS · 404</text>
+
+                                    <!-- Sparkling Panto Crown Sitting on Crate -->
+                                    <path d="M44 34 L40 16 L54 25 L65 12 L76 25 L90 16 L86 34 Z" fill="#f5d77f" stroke="#b48a28" stroke-width="1.5" />
+                                    <circle cx="40" cy="15" r="2.5" fill="#fff" />
+                                    <circle cx="65" cy="11" r="3" fill="#00acc1" />
+                                    <circle cx="90" cy="15" r="2.5" fill="#fff" />
+
+                                    <!-- Magic Wand Leaning Against Crate -->
+                                    <line x1="104" y1="72" x2="128" y2="24" stroke="#3e2723" stroke-width="3.5" stroke-linecap="round" />
+                                    <line x1="122" y1="36" x2="128" y2="24" stroke="#fff" stroke-width="3.5" stroke-linecap="round" />
+                                    <polygon points="129,14 132,21 139,21 133,26 135,33 129,29 123,33 125,26 119,21 126,21" fill="#ffd54f" />
+
+                                    <!-- Stagehand's Forgotten Tea Mug -->
+                                    <rect x="2" y="54" width="15" height="18" rx="2" fill="#00838f" />
+                                    <path d="M17 58 C21 58, 21 67, 17 67" fill="none" stroke="#00838f" stroke-width="2.5" />
+                                    <path d="M7 50 Q5 45 9 41" fill="none" stroke="#f8e8c8" stroke-width="1.5" opacity="0.7" stroke-linecap="round" />
+                                    <path d="M12 51 Q10 46 14 42" fill="none" stroke="#f8e8c8" stroke-width="1.5" opacity="0.7" stroke-linecap="round" />
+                                </g>
+
+                                <!-- Left Velvet Curtain -->
+                                <g class="stage-curtain-left">
+                                    <path d="M15 10 H148 C142 62, 122 104, 102 150 H15 Z" fill="url(#curtainRich)" />
+                                    <path d="M45 10 C42 65, 35 110, 28 150" fill="none" stroke="#42060e" stroke-width="3" opacity="0.45" />
+                                    <path d="M85 10 C80 65, 68 110, 58 150" fill="none" stroke="#42060e" stroke-width="3" opacity="0.45" />
+                                    <!-- Gold Curtain Tie-Back -->
+                                    <path d="M15 98 Q62 108 114 96" fill="none" stroke="#d4af37" stroke-width="4" stroke-linecap="round" />
+                                    <circle cx="114" cy="96" r="5" fill="#f5d77f" />
+                                </g>
+
+                                <!-- Right Velvet Curtain -->
+                                <g class="stage-curtain-right">
+                                    <path d="M405 10 H272 C278 62, 298 104, 318 150 H405 Z" fill="url(#curtainRich)" />
+                                    <path d="M375 10 C378 65, 385 110, 392 150" fill="none" stroke="#42060e" stroke-width="3" opacity="0.45" />
+                                    <path d="M335 10 C340 65, 352 110, 362 150" fill="none" stroke="#42060e" stroke-width="3" opacity="0.45" />
+                                    <!-- Gold Curtain Tie-Back -->
+                                    <path d="M405 98 Q358 108 306 96" fill="none" stroke="#d4af37" stroke-width="4" stroke-linecap="round" />
+                                    <circle cx="306" cy="96" r="5" fill="#f5d77f" />
+                                </g>
+
+                                <!-- Top Velvet Pelmet / Valance with Gold Fringe -->
+                                <path d="M12 6 H408 V26 Q358 42 308 26 Q258 42 210 26 Q162 42 112 26 Q62 42 12 26 Z" fill="#800f1e" stroke="#d4af37" stroke-width="2" />
+                            </svg>
+                        </div>
+
+                        <p class="stage-cue-whisper" id="stage-cue-whisper">
+                            &ldquo;Psst&hellip; the stage manager says the audience is waiting out front!&rdquo;
+                        </p>
+                        <button type="button" class="stage-rope-btn" id="stage-rope-btn" onclick="pullBackstageRope()">
+                            <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+                            <span id="stage-rope-btn-label">Peek Further Behind the Curtain</span>
+                        </button>
                     </div>
 
-                    <h2 style="font-size: 1.02rem; color: var(--color-text-light); margin: 0 0 12px 0; font-weight: 700;">Popular Destinations</h2>
-                    <div class="not-found-grid">
-                        <a href="/reviews.html" class="not-found-link-card"><i class="fa-solid fa-star" aria-hidden="true"></i><span>Show Reviews</span></a>
-                        <a href="/news.html" class="not-found-link-card"><i class="fa-solid fa-newspaper" aria-hidden="true"></i><span>Theatre News</span></a>
-                        <a href="/family-guides.html" class="not-found-link-card"><i class="fa-solid fa-book-open-reader" aria-hidden="true"></i><span>Family Guides</span></a>
-                        <a href="/theatre-guide.html" class="not-found-link-card"><i class="fa-solid fa-landmark" aria-hidden="true"></i><span>Theatre Venue Guide</span></a>
-                        <a href="/tips-for-parents.html" class="not-found-link-card"><i class="fa-solid fa-heart" aria-hidden="true"></i><span>Tips for Parents (SEND)</span></a>
-                        <a href="/pantomime.html" class="not-found-link-card"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>Midlands Panto Guide</span></a>
+                    <!-- Main Message & Front-of-House Redirection -->
+                    <div class="backstage-body">
+                        <h1>You appear to have stumbled behind the curtain!</h1>
+                        <p class="backstage-lead">
+                            It looks like the curtain has closed on this page&mdash;or you&rsquo;ve accidentally wandered into the dressing room right in the middle of a quick change.
+                        </p>
+                        <p class="backstage-sublead">
+                            All we have back here is the panto dame&rsquo;s spare wig, a prop horse taking a tea break, and a tub of interval ice cream. Let&rsquo;s usher you back out to the magic at the front of house!
+                        </p>
+
+                        <div id="smart-recovery-banner" class="not-found-smart-banner" role="status"></div>
+
+                        <div class="backstage-actions">
+                            <a href="/" class="btn btn-primary"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Take Me Back to the Magic</a>
+                            <a href="/whats-on.html" class="btn btn-secondary"><i class="fa-solid fa-ticket" aria-hidden="true"></i> See What&rsquo;s On Stage</a>
+                        </div>
+
+                        <!-- Instant Box-Office Finder -->
+                        <div class="backstage-search-box">
+                            <label for="backstage-quick-search" class="backstage-search-label">
+                                Looking for a specific show, review, or Midlands theatre?
+                            </label>
+                            <div class="backstage-search-input-wrap">
+                                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                                <input
+                                    type="search"
+                                    id="backstage-quick-search"
+                                    class="backstage-search-input"
+                                    placeholder="Search e.g. Ugly Duckling, Peter Pan, Mousetrap, Hippodrome..."
+                                    autocomplete="off"
+                                >
+                            </div>
+                            <div id="backstage-search-results" class="backstage-search-results" role="region" aria-live="polite"></div>
+                        </div>
+
+                        <hr class="backstage-divider">
+
+                        <h2 class="backstage-grid-heading">Or Pick Your Seat in the Auditorium</h2>
+                        <div class="not-found-grid">
+                            <a href="/reviews.html" class="not-found-link-card"><i class="fa-solid fa-star" aria-hidden="true"></i><span>Family Show Reviews</span></a>
+                            <a href="/news.html" class="not-found-link-card"><i class="fa-solid fa-newspaper" aria-hidden="true"></i><span>Midlands Theatre News</span></a>
+                            <a href="/family-guides.html" class="not-found-link-card"><i class="fa-solid fa-book-open-reader" aria-hidden="true"></i><span>Free Family Guides</span></a>
+                            <a href="/pantomime.html" class="not-found-link-card"><i class="fa-solid fa-crown" aria-hidden="true"></i><span>Midlands Panto Guide</span></a>
+                            <a href="/theatre-guide.html" class="not-found-link-card"><i class="fa-solid fa-landmark" aria-hidden="true"></i><span>Theatre Venue Directory</span></a>
+                            <a href="/tips-for-parents.html" class="not-found-link-card"><i class="fa-solid fa-headphones-simple" aria-hidden="true"></i><span>Sensory &amp; SEND Parent Tips</span></a>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -169,6 +465,17 @@
 
     <footer class="site-footer">
         <div class="container">
+            <div style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); border-radius: 12px; padding: 28px 24px; max-width: 680px; margin: 0 auto 35px auto; text-align: center;">
+                <h3 style="color: #fff; font-family: var(--font-heading); font-size: 1.45rem; margin: 0 0 8px 0;">Join the Behind the Magic Curtain Family Club</h3>
+                <p style="color: rgba(255,255,255,0.85); font-size: 0.95rem; margin: 0 0 18px 0; line-height: 1.5;">Get our latest sensory-friendly theatre reviews, relaxed performance alerts, and neurodivergent family guides delivered straight to your inbox.</p>
+                <form id="footer-newsletter-form" onsubmit="event.preventDefault(); window.submitFooterNewsletter();" style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 560px; margin: 0 auto;">
+                    <input type="text" id="footer-sub-name" placeholder="Your First Name" required aria-label="Your First Name" style="flex: 1 1 160px; padding: 11px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.3); background: #fff; color: #1e293b; font-size: 0.92rem; font-family: var(--font-body);">
+                    <input type="email" id="footer-sub-email" placeholder="Your Email Address" required aria-label="Your Email Address" style="flex: 1 1 220px; padding: 11px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.3); background: #fff; color: #1e293b; font-size: 0.92rem; font-family: var(--font-body);">
+                    <button type="submit" id="footer-sub-btn" class="btn btn-primary" style="padding: 11px 22px; font-size: 0.92rem; white-space: nowrap; margin: 0;">Join the Club</button>
+                </form>
+                <div id="footer-newsletter-status" style="display: none; margin-top: 12px; font-size: 0.9rem; font-weight: 600; color: #4ade80;"></div>
+                <p style="color: rgba(255,255,255,0.6); font-size: 0.75rem; margin: 12px 0 0 0;">We respect your privacy. Unsubscribe anytime with one click via our <a href="/unsubscribe.html" style="color: #fff; text-decoration: underline;">Privacy &amp; Unsubscribe portal</a>.</p>
+            </div>
             <p class="footer-social-tagline">Follow us on social media</p>
             <div class="footer-social-links">
                 <a href="https://www.facebook.com/share/1GMtoVD5PB/" target="_blank" rel="noopener noreferrer" aria-label="Visit our Facebook page">
@@ -177,22 +484,121 @@
                 <a href="https://www.instagram.com/behind.the.magic.curtain" target="_blank" rel="noopener noreferrer" aria-label="Visit our Instagram page">
                     <i class="fa-brands fa-instagram" aria-hidden="true"></i>
                 </a>
+                <a href="https://x.com/BehindTheM60000" target="_blank" rel="noopener noreferrer" aria-label="Visit our X (Twitter) page">
+                    <i class="fa-brands fa-x-twitter" aria-hidden="true"></i>
+                </a>
+                <a href="https://www.tiktok.com/@behind.the.magic.curtain" target="_blank" rel="noopener noreferrer" aria-label="Visit our TikTok page">
+                    <i class="fa-brands fa-tiktok" aria-hidden="true"></i>
+                </a>
             </div>
-            <p class="footer-copyright">&copy; 2026 Behind the Magic Curtain. All rights reserved.</p>
+            <p class="footer-copyright">&copy; 2026 Behind the Magic Curtain. All rights reserved. &bull; <a href="/privacy.html" style="color: rgba(255,255,255,0.8); text-decoration: underline;">Privacy &amp; Cookie Policy</a> &bull; <a href="/unsubscribe.html" style="color: rgba(255,255,255,0.8); text-decoration: underline;">Unsubscribe</a></p>
         </div>
     </footer>
 
     <script>
         (function () {
+            // 1. Backstage Curtain Rope / Cue Whisper Interaction
+            var cues = [
+                "“He’s behind you! (Oh no he isn’t… because this page doesn’t exist!)”",
+                "“Stage Direction: Exit pursued by a very friendly Midlands pantomime cow.”",
+                "“Please refrain from rustling sweet wrappers while we redirect you to the magic!”",
+                "“Psst… the stage manager says the audience is waiting out front!”"
+            ];
+            var cueIdx = 0;
+            window.pullBackstageRope = function () {
+                var proscenium = document.getElementById('stage-proscenium');
+                var whisper = document.getElementById('stage-cue-whisper');
+                var label = document.getElementById('stage-rope-btn-label');
+                if (proscenium) {
+                    proscenium.classList.toggle('curtains-parted');
+                }
+                if (whisper) {
+                    whisper.textContent = cues[cueIdx % cues.length];
+                    cueIdx++;
+                }
+                if (label) {
+                    label.textContent = 'Pull the Stage Rope Again';
+                }
+            };
+
+            // 2. Smart URL Recovery Banner if visitor typed a near-miss URL
             var path = (window.location.pathname || '').toLowerCase();
             var banner = document.getElementById('smart-recovery-banner');
-            if (!banner) return;
-            if (path.indexOf('theatres.html') !== -1 || path.indexOf('theatres') !== -1) {
-                banner.innerHTML = '<strong>Looking for our Theatre Venue Guide?</strong> That page lives at <a href="/theatre-guide.html" style="color:#00838f; font-weight:700; text-decoration:underline;">behindthemagiccurtain.co.uk/theatre-guide.html</a>.';
-                banner.style.display = 'block';
-            } else if (path.indexOf('review') !== -1) {
-                banner.innerHTML = '<strong>Looking for a show review?</strong> Browse all our published family reviews in the <a href="/reviews.html" style="color:#00838f; font-weight:700; text-decoration:underline;">Show Reviews Directory</a>.';
-                banner.style.display = 'block';
+            if (banner) {
+                if (path.indexOf('ugly-duckling') !== -1) {
+                    banner.innerHTML = '<strong>Looking for The Ugly Duckling at Birmingham Rep?</strong> Head straight to our <a href="/the-ugly-duckling-birmingham-rep-2026-first-look.html" style="color:#00838f; font-weight:700; text-decoration:underline;">First Look Inside The Ugly Duckling story</a>.';
+                    banner.style.display = 'block';
+                } else if (path.indexOf('mousetrap') !== -1) {
+                    banner.innerHTML = '<strong>Looking for The Mousetrap at Lichfield Garrick?</strong> Read our <a href="/the-mousetrap-75th-anniversary-lichfield-garrick.html" style="color:#00838f; font-weight:700; text-decoration:underline;">Mousetrap 75th Anniversary Tour story</a>.';
+                    banner.style.display = 'block';
+                } else if (path.indexOf('theatres') !== -1) {
+                    banner.innerHTML = '<strong>Looking for our Theatre Venue Directory?</strong> You can find it right here at <a href="/theatre-guide.html" style="color:#00838f; font-weight:700; text-decoration:underline;">Theatre Guide</a>.';
+                    banner.style.display = 'block';
+                } else if (path.indexOf('review') !== -1) {
+                    banner.innerHTML = '<strong>Looking for a show review?</strong> Browse all of our published family reviews in the <a href="/reviews.html" style="color:#00838f; font-weight:700; text-decoration:underline;">Show Reviews Directory</a>.';
+                    banner.style.display = 'block';
+                }
+            }
+
+            // 3. Instant Box-Office Search across Reviews, News, and Guides
+            var searchInput = document.getElementById('backstage-quick-search');
+            var resultsBox = document.getElementById('backstage-search-results');
+            var searchIndex = null;
+
+            function loadSearchIndex() {
+                if (searchIndex) return Promise.resolve(searchIndex);
+                return Promise.all([
+                    fetch('/data/reviews.json').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }),
+                    fetch('/data/news.json').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }),
+                    fetch('/data/guides.json').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; })
+                ]).then(function (arr) {
+                    var items = [];
+                    (arr[0] || []).forEach(function (r) {
+                        if (r && r.status !== 'draft' && r.slug) {
+                            items.push({ title: r.title, url: '/' + r.slug.replace(/^\/+/, ''), type: 'Show Review', keywords: (r.title + ' ' + (r.subtitle || '') + ' ' + (r.summary || '')).toLowerCase() });
+                        }
+                    });
+                    (arr[1] || []).forEach(function (n) {
+                        if (n && n.status !== 'draft' && n.slug) {
+                            items.push({ title: n.title, url: '/' + n.slug.replace(/^\/+/, ''), type: n.category || 'Theatre News', keywords: (n.title + ' ' + (n.summary || '')).toLowerCase() });
+                        }
+                    });
+                    (arr[2] || []).forEach(function (g) {
+                        if (g && g.status !== 'draft' && g.slug) {
+                            items.push({ title: g.title, url: '/' + g.slug.replace(/^\/+/, ''), type: 'Family Guide', keywords: (g.title + ' ' + (g.standfirst || '')).toLowerCase() });
+                        }
+                    });
+                    searchIndex = items;
+                    return items;
+                });
+            }
+
+            if (searchInput && resultsBox) {
+                searchInput.addEventListener('input', function () {
+                    var q = (searchInput.value || '').trim().toLowerCase();
+                    if (q.length < 2) {
+                        resultsBox.style.display = 'none';
+                        resultsBox.innerHTML = '';
+                        return;
+                    }
+                    loadSearchIndex().then(function (items) {
+                        var matches = items.filter(function (it) { return it.keywords.indexOf(q) !== -1; }).slice(0, 5);
+                        if (matches.length === 0) {
+                            resultsBox.innerHTML = '<div style="font-size:0.85rem; color:#64748b; padding:6px 4px;">No backstage matches found—try browsing <a href="/whats-on.html" style="color:#00838f; font-weight:600;">What’s On</a> or <a href="/reviews.html" style="color:#00838f; font-weight:600;">Reviews</a>!</div>';
+                            resultsBox.style.display = 'flex';
+                            return;
+                        }
+                        resultsBox.innerHTML = matches.map(function (m) {
+                            var safeTitle = String(m.title || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                            var safeType = String(m.type || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                            return '<a href="' + m.url + '" class="backstage-search-result-item">' +
+                                '<span>' + safeTitle + '</span>' +
+                                '<span class="backstage-search-result-meta">' + safeType + ' &rarr;</span>' +
+                            '</a>';
+                        }).join('');
+                        resultsBox.style.display = 'flex';
+                    });
+                });
             }
         })();
     </script>

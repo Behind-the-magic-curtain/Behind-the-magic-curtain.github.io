@@ -14,12 +14,9 @@ app.use(express.static(__dirname, {
   extensions: ['html', 'htm']
 }));
 
-// Route fallback: return index.html for extension-less URLs, 404 for missing static assets
+// Route fallback: serve custom on-brand 404.html for any unmatched page or asset
 app.get('*', (req, res) => {
-  if (path.extname(req.path)) {
-    return res.status(404).send('Not Found');
-  }
-  res.sendFile(path.join(__dirname, 'index.html'));
+  res.status(404).sendFile(path.join(__dirname, '404.html'));
 });
 
 app.listen(PORT, HOST, () => {
