@@ -1794,6 +1794,12 @@ function enterEditWhatsOn(id) {
     document.getElementById('wo-venue').value = item.venue || '';
     document.getElementById('wo-region').value = item.region || 'West Midlands';
     document.getElementById('wo-dates').value = item.dates || '';
+    const startDateInput = document.getElementById('wo-start-date');
+    if (startDateInput) {
+        const parsed = parseWhatsOnIsoDates(item);
+        startDateInput.value = item.startDate || parsed.startDate || '';
+    }
+    whatsOnStartDateManual = !!item.startDate;
     document.getElementById('wo-expiry').value = item.expiryDate || '';
     document.getElementById('wo-runtime').value = item.runtime || '';
     document.getElementById('wo-age').value = item.age || 'Ages 4+';
@@ -1820,6 +1826,7 @@ function enterEditWhatsOn(id) {
     whatsonImages = [];
     if (item.image) whatsonImages.push({ base64: null, name: item.image, preview: `images/${item.image}` });
     renderImagePreviews('whatson');
+    updateWhatsOnSeoPreview();
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -2025,11 +2032,15 @@ function cancelEditMode() {
     const linksBadge = document.getElementById('guide-links-count-badge');
     if (linksBadge) linksBadge.textContent = '0 Embedded Links Indexed';
 
-    // Reset What's On specific tags
+    // Reset What's On specific tags & SEO preview
     ['wo-tag-relaxed', 'wo-tag-bsl', 'wo-tag-captioned', 'wo-tag-audio', 'wo-is-touring'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.checked = false;
     });
+    whatsOnStartDateManual = false;
+    const woStartEl = document.getElementById('wo-start-date');
+    if (woStartEl) woStartEl.value = '';
+    updateWhatsOnSeoPreview();
 }
 
 /* --- 5. Publishing Handlers & Draft Architecture --- */
@@ -2332,13 +2343,19 @@ async function handleWhatsOnSubmit() {
         const capChecked = document.getElementById('wo-tag-captioned')?.checked || false;
         const audioChecked = document.getElementById('wo-tag-audio')?.checked || false;
 
+        const datesVal = document.getElementById('wo-dates').value.trim();
+        const expiryVal = document.getElementById('wo-expiry').value;
+        const startInputVal = document.getElementById('wo-start-date')?.value || '';
+        const resolvedDates = parseWhatsOnIsoDates({ dates: datesVal, startDate: startInputVal, expiryDate: expiryVal });
+
         const entry = {
             id: editId || 'wo_' + Date.now(),
             title,
             venue: document.getElementById('wo-venue').value.trim(),
             region: document.getElementById('wo-region').value.trim() || 'West Midlands',
-            dates: document.getElementById('wo-dates').value.trim(),
-            expiryDate: document.getElementById('wo-expiry').value,
+            dates: datesVal,
+            startDate: startInputVal || resolvedDates.startDate,
+            expiryDate: expiryVal,
             runtime: document.getElementById('wo-runtime').value.trim(),
             age: document.getElementById('wo-age').value.trim() || 'Ages 4+',
             category: document.getElementById('wo-category').value,
@@ -2363,7 +2380,9 @@ async function handleWhatsOnSubmit() {
         renderDraggableTable('whatson', 'manage-whatson-table-container', currentCache.whatson);
 
         await commitGitHubFile(creds.owner, creds.repo, creds.token, 'data/whatson.json', btoa(unescape(encodeURIComponent(JSON.stringify(updated, null, 2)))), `Save What's On: ${title}`);
-        showToast(`✅ Successfully saved "${title}"!`, 'status-success');
+        await syncWhatsOnStaticPage(creds, updated);
+        await syncRepositorySitemap(creds);
+        showToast(`✅ Saved "${title}" & synced What's On Event schema!`, 'status-success');
         cancelEditMode();
         loadManagementDashboard();
     } catch (err) {
@@ -3379,6 +3398,7 @@ async function syncRepositorySitemap(creds, overrides = {}) {
         if (overrides.reviews) await syncStaticHubArchive(creds, 'reviews', reviews);
         if (overrides.news) await syncStaticHubArchive(creds, 'news', news);
         if (overrides.guides) await syncStaticHubArchive(creds, 'guides', guides);
+        if (overrides.whatson) await syncWhatsOnStaticPage(creds, overrides.whatson);
         if (overrides.reviews || overrides.news) {
             await syncIndexFeaturedCards(creds, {
                 reviews: overrides.reviews ? reviews : null,
@@ -3389,6 +3409,107 @@ async function syncRepositorySitemap(creds, overrides = {}) {
         console.warn('Could not auto-sync sitemap.xml:', err);
     }
 }
+
+async function syncWhatsOnStaticPage(creds, shows = null) {
+    if (!creds || !creds.owner || !creds.repo || !creds.token) return;
+    try {
+        const list = Array.isArray(shows)
+            ? shows
+            : (currentCache.whatson?.length ? currentCache.whatson : await fetchJsonFile(creds.owner, creds.repo, creds.token, 'data/whatson.json').catch(() => []));
+        const currentHtml = await fetchTextFile(creds.owner, creds.repo, creds.token, 'whats-on.html');
+        if (!currentHtml) return;
+
+        const today = new Date().toISOString().split('T')[0];
+        const activeShows = list
+            .filter(s => s.status !== 'draft' && (!s.expiryDate || s.expiryDate >= today))
+            .sort((a, b) => (Number(a.rank) || 999) - (Number(b.rank) || 999));
+
+        const schemaPayload = buildWhatsOnSchemaPayload(activeShows, today);
+        const schemaInner = `\n    <script type="application/ld+json" id="whatson-events-schema">\n    ${JSON.stringify(schemaPayload)}\n    <\/script>\n    `;
+        const cardsInner = `\n${buildStaticWhatsOnCardsHtml(activeShows)}\n                `;
+
+        let updatedHtml = replaceBetweenMarkers(
+            currentHtml,
+            '<!-- BTMC_WHATSON_SCHEMA_START -->',
+            '<!-- BTMC_WHATSON_SCHEMA_END -->',
+            schemaInner
+        );
+        updatedHtml = replaceBetweenMarkers(
+            updatedHtml,
+            '<!-- BTMC_STATIC_WHATSON_START -->',
+            '<!-- BTMC_STATIC_WHATSON_END -->',
+            cardsInner
+        );
+
+        if (updatedHtml !== currentHtml) {
+            await commitGitHubFile(
+                creds.owner,
+                creds.repo,
+                creds.token,
+                'whats-on.html',
+                btoa(unescape(encodeURIComponent(updatedHtml))),
+                `Auto-sync What's On static cards & valid TheaterEvent schema (${activeShows.length} shows)`
+            );
+        }
+    } catch (err) {
+        console.warn('Could not auto-sync whats-on.html:', err);
+    }
+}
+
+async function syncAllSeoAndFeeds() {
+    const creds = getCredentials();
+    if (!creds) return;
+    const btn = document.getElementById('btn-sync-all-seo');
+    if (btn) btn.disabled = true;
+    showToast('⏳ Syncing sitemap, RSS feed, static hubs & What\'s On Event schema...', 'status-loading');
+    try {
+        const [reviews, news, guides, whatson] = await Promise.all([
+            fetchJsonFile(creds.owner, creds.repo, creds.token, 'data/reviews.json').catch(() => []),
+            fetchJsonFile(creds.owner, creds.repo, creds.token, 'data/news.json').catch(() => []),
+            fetchJsonFile(creds.owner, creds.repo, creds.token, 'data/guides.json').catch(() => []),
+            fetchJsonFile(creds.owner, creds.repo, creds.token, 'data/whatson.json').catch(() => [])
+        ]);
+
+        // Backfill any missing ISO startDate in whatson.json automatically
+        let whatsonBackfilled = false;
+        const normalizedWhatson = whatson.map(s => {
+            if (!s.startDate || !/^\d{4}-\d{2}-\d{2}$/.test(s.startDate)) {
+                whatsonBackfilled = true;
+                return { ...s, startDate: parseWhatsOnIsoDates(s).startDate };
+            }
+            return s;
+        });
+        if (whatsonBackfilled) {
+            await commitGitHubFile(
+                creds.owner,
+                creds.repo,
+                creds.token,
+                'data/whatson.json',
+                btoa(unescape(encodeURIComponent(JSON.stringify(normalizedWhatson, null, 2)))),
+                'Backfill ISO startDate fields for Google Events schema'
+            );
+        }
+
+        currentCache.reviews = reviews;
+        currentCache.news = news;
+        currentCache.guides = guides;
+        currentCache.whatson = normalizedWhatson;
+
+        await syncRepositorySitemap(creds, {
+            reviews,
+            news,
+            guides,
+            whatson: normalizedWhatson
+        });
+
+        showToast('✅ All SEO feeds, sitemap.xml, rss.xml & What\'s On Event schema synced!', 'status-success');
+    } catch (err) {
+        showToast(`❌ SEO sync failed: ${err.message}`, 'status-error');
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+window.syncAllSeoAndFeeds = syncAllSeoAndFeeds;
 
 function buildFullGuidePageHtml(d) {
     const slug = d.slug || `${(d.title || 'family-guide').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}.html`;
@@ -3785,95 +3906,317 @@ function buildCleanMetaDescription(rawSummary, maxLen = 220) {
     return (lastSpace > 120 ? sliced.slice(0, lastSpace) : sliced).replace(/[.,;:\s]+$/, '') + '...';
 }
 
-function resolveReviewTheaterEventSchema(d, cleanSummary, accessFeatures = []) {
-    const venues = [
-        {
-            match: ['wolverhampton grand', 'grand theatre'],
-            name: 'Wolverhampton Grand Theatre',
-            streetAddress: 'Lichfield Street',
-            addressLocality: 'Wolverhampton',
-            addressRegion: 'West Midlands',
-            postalCode: 'WV1 1DE',
-            url: 'https://www.grandtheatre.co.uk/'
-        },
-        {
-            match: ['lichfield garrick', 'garrick'],
-            name: 'Lichfield Garrick Theatre',
-            streetAddress: 'Castle Dyke',
-            addressLocality: 'Lichfield',
-            addressRegion: 'Staffordshire',
-            postalCode: 'WS13 6HR',
-            url: 'https://www.lichfieldgarrick.com/'
-        },
-        {
-            match: ['the alexandra', 'alexandra theatre'],
-            name: 'The Alexandra, Birmingham',
-            streetAddress: 'Suffolk Street Queensway',
-            addressLocality: 'Birmingham',
-            addressRegion: 'West Midlands',
-            postalCode: 'B5 4DS',
-            url: 'https://www.atgtickets.com/venues/the-alexandra-birmingham/'
-        },
-        {
-            match: ['hippodrome', 'patrick studio'],
-            name: 'Birmingham Hippodrome',
-            streetAddress: 'Hurst Street, Southside',
-            addressLocality: 'Birmingham',
-            addressRegion: 'West Midlands',
-            postalCode: 'B5 4TB',
-            url: 'https://www.birminghamhippodrome.com/'
-        },
-        {
-            match: ['midlands arts centre', 'mac birmingham', 'cannon hill'],
-            name: 'Midlands Arts Centre (MAC)',
-            streetAddress: 'Cannon Hill Park',
-            addressLocality: 'Birmingham',
-            addressRegion: 'West Midlands',
-            postalCode: 'B12 9QH',
-            url: 'https://macbirmingham.co.uk/'
-        },
-        {
-            match: ['belgrade theatre', 'belgrade'],
-            name: 'Belgrade Theatre',
-            streetAddress: 'Belgrade Square, Corporation Street',
-            addressLocality: 'Coventry',
-            addressRegion: 'West Midlands',
-            postalCode: 'CV1 1GS',
-            url: 'https://www.belgrade.co.uk/'
-        },
-        {
-            match: ['warwick arts centre'],
-            name: 'Warwick Arts Centre',
-            streetAddress: 'University of Warwick',
-            addressLocality: 'Coventry',
-            addressRegion: 'West Midlands',
-            postalCode: 'CV4 7AL',
-            url: 'https://www.warwickartscentre.co.uk/'
-        },
-        {
-            match: ['stafford gatehouse', 'gatehouse theatre'],
-            name: 'Stafford Gatehouse Theatre',
-            streetAddress: 'Eastgate Street',
-            addressLocality: 'Stafford',
-            addressRegion: 'Staffordshire',
-            postalCode: 'ST16 2LT',
-            url: 'https://www.gatehousetheatre.co.uk/'
-        },
-        {
-            match: ['birmingham rep', 'the rep', 'centenary square'],
-            name: 'Birmingham Rep',
-            streetAddress: '6 Centenary Square, Broad Street',
-            addressLocality: 'Birmingham',
-            addressRegion: 'West Midlands',
-            postalCode: 'B1 2EP',
-            url: 'https://www.birmingham-rep.co.uk/'
+const BTMC_UK_VENUES = [
+    { match: ['wolverhampton grand', 'grand theatre'], name: 'Wolverhampton Grand Theatre', streetAddress: 'Lichfield Street', addressLocality: 'Wolverhampton', addressRegion: 'West Midlands', postalCode: 'WV1 1DE', url: 'https://www.grandtheatre.co.uk/' },
+    { match: ['birmingham rep', 'the rep', 'centenary square'], name: 'Birmingham Rep', streetAddress: '6 Centenary Square, Broad Street', addressLocality: 'Birmingham', addressRegion: 'West Midlands', postalCode: 'B1 2EP', url: 'https://www.birmingham-rep.co.uk/' },
+    { match: ['hippodrome', 'patrick studio'], name: 'Birmingham Hippodrome', streetAddress: 'Hurst Street, Southside', addressLocality: 'Birmingham', addressRegion: 'West Midlands', postalCode: 'B5 4TB', url: 'https://www.birminghamhippodrome.com/' },
+    { match: ['the alexandra', 'alexandra theatre'], name: 'The Alexandra, Birmingham', streetAddress: 'Suffolk Street Queensway', addressLocality: 'Birmingham', addressRegion: 'West Midlands', postalCode: 'B5 4DS', url: 'https://www.atgtickets.com/venues/the-alexandra-birmingham/' },
+    { match: ['midlands arts centre', 'mac (midlands', 'mac birmingham', 'cannon hill'], name: 'Midlands Arts Centre (MAC)', streetAddress: 'Cannon Hill Park', addressLocality: 'Birmingham', addressRegion: 'West Midlands', postalCode: 'B12 9QH', url: 'https://macbirmingham.co.uk/' },
+    { match: ['symphony hall', 'town hall', 'b:music'], name: 'Symphony Hall & Town Hall (B:Music)', streetAddress: '8 Centenary Square, Broad Street', addressLocality: 'Birmingham', addressRegion: 'West Midlands', postalCode: 'B1 2EA', url: 'https://bmusic.co.uk/' },
+    { match: ['utilita arena'], name: 'Utilita Arena Birmingham', streetAddress: 'King Edwards Road', addressLocality: 'Birmingham', addressRegion: 'West Midlands', postalCode: 'B1 2AA', url: 'https://www.utilitaarenabham.co.uk/' },
+    { match: ['bp pulse', 'nec arena'], name: 'BP Pulse LIVE', streetAddress: 'Perimeter Road, National Exhibition Centre', addressLocality: 'Birmingham', addressRegion: 'West Midlands', postalCode: 'B40 1NT', url: 'https://www.bppulselive.co.uk/' },
+    { match: ['lichfield garrick', 'garrick'], name: 'Lichfield Garrick Theatre', streetAddress: 'Castle Dyke', addressLocality: 'Lichfield', addressRegion: 'Staffordshire', postalCode: 'WS13 6HR', url: 'https://www.lichfieldgarrick.com/' },
+    { match: ['stafford gatehouse', 'gatehouse theatre'], name: 'Stafford Gatehouse Theatre', streetAddress: 'Eastgate Street', addressLocality: 'Stafford', addressRegion: 'Staffordshire', postalCode: 'ST16 2LT', url: 'https://www.gatehousetheatre.co.uk/' },
+    { match: ['regent theatre'], name: 'Regent Theatre', streetAddress: 'Piccadilly', addressLocality: 'Stoke-on-Trent', addressRegion: 'Staffordshire', postalCode: 'ST1 1AP', url: 'https://www.atgtickets.com/venues/regent-theatre/' },
+    { match: ['new vic'], name: 'New Vic Theatre', streetAddress: 'Etruria Road', addressLocality: 'Newcastle-under-Lyme', addressRegion: 'Staffordshire', postalCode: 'ST5 0JG', url: 'https://www.newvictheatre.org.uk/' },
+    { match: ['belgrade theatre', 'belgrade'], name: 'Belgrade Theatre', streetAddress: 'Belgrade Square, Corporation Street', addressLocality: 'Coventry', addressRegion: 'West Midlands', postalCode: 'CV1 1GS', url: 'https://www.belgrade.co.uk/' },
+    { match: ['warwick arts centre'], name: 'Warwick Arts Centre', streetAddress: 'University of Warwick', addressLocality: 'Coventry', addressRegion: 'West Midlands', postalCode: 'CV4 7AL', url: 'https://www.warwickartscentre.co.uk/' },
+    { match: ['royal shakespeare', '(rsc)', 'swan theatre'], name: 'Royal Shakespeare Theatre (RSC)', streetAddress: 'Waterside', addressLocality: 'Stratford-upon-Avon', addressRegion: 'Warwickshire', postalCode: 'CV37 6BB', url: 'https://www.rsc.org.uk/' },
+    { match: ['curve theatre', 'curve'], name: 'Curve Theatre', streetAddress: '60 Rutland Street', addressLocality: 'Leicester', addressRegion: 'Leicestershire', postalCode: 'LE1 1SB', url: 'https://www.curveonline.co.uk/' },
+    { match: ['derby theatre'], name: 'Derby Theatre', streetAddress: '15 Theatre Walk, Derbion', addressLocality: 'Derby', addressRegion: 'Derbyshire', postalCode: 'DE1 2NF', url: 'https://derbytheatre.co.uk/' },
+    { match: ['theatre royal & royal concert hall', 'theatre royal and royal concert hall', 'nottingham theatre royal'], name: 'Theatre Royal & Royal Concert Hall', streetAddress: 'Theatre Square', addressLocality: 'Nottingham', addressRegion: 'Nottinghamshire', postalCode: 'NG1 5ND', url: 'https://trch.co.uk/' },
+    { match: ['nottingham playhouse'], name: 'Nottingham Playhouse', streetAddress: 'Wellington Circus', addressLocality: 'Nottingham', addressRegion: 'Nottinghamshire', postalCode: 'NG1 5AF', url: 'https://nottinghamplayhouse.co.uk/' },
+    { match: ['savoy theatre'], name: 'The Savoy Theatre', streetAddress: 'Savoy Court, Strand', addressLocality: 'London', addressRegion: 'Greater London', postalCode: 'WC2R 0ET', url: 'https://www.thesavoytheatre.com/' },
+    { match: ['winter gardens'], name: 'Winter Gardens Blackpool', streetAddress: '97 Church Street', addressLocality: 'Blackpool', addressRegion: 'Lancashire', postalCode: 'FY1 1HL', url: 'https://www.wintergardensblackpool.co.uk/' }
+];
+
+let whatsOnStartDateManual = false;
+
+function markWhatsOnStartDateManual() {
+    const val = document.getElementById('wo-start-date')?.value || '';
+    whatsOnStartDateManual = !!val;
+}
+window.markWhatsOnStartDateManual = markWhatsOnStartDateManual;
+
+function resolveWhatsOnVenueMeta(venueRaw, regionRaw) {
+    const venueStr = (venueRaw || '').trim();
+    const regionStr = (regionRaw || 'West Midlands').trim();
+    const hay = venueStr.toLowerCase();
+    const matched = BTMC_UK_VENUES.find(v => v.match.some(k => hay.includes(k)));
+    if (matched) {
+        return {
+            matched: true,
+            name: venueStr || matched.name,
+            organizerName: matched.name,
+            url: matched.url,
+            address: {
+                "@type": "PostalAddress",
+                "streetAddress": matched.streetAddress,
+                "addressLocality": matched.addressLocality,
+                "addressRegion": matched.addressRegion,
+                "postalCode": matched.postalCode,
+                "addressCountry": "GB"
+            }
+        };
+    }
+    const parts = venueStr.split(',').map(p => p.trim()).filter(Boolean);
+    const locality = parts.length > 1 ? parts[parts.length - 1] : (regionStr === 'UK Tour' ? 'United Kingdom' : regionStr);
+    return {
+        matched: false,
+        name: venueStr || 'UK Touring Venues',
+        organizerName: venueStr || 'Behind the Magic Curtain',
+        url: 'https://behindthemagiccurtain.co.uk/whats-on.html',
+        address: {
+            "@type": "PostalAddress",
+            "streetAddress": venueStr || 'Selected UK Theatre Venues',
+            "addressLocality": locality,
+            "addressRegion": regionStr || 'West Midlands',
+            "addressCountry": "GB"
         }
-    ];
+    };
+}
+
+function parseWhatsOnIsoDates(show, fallbackToday) {
+    const todayIso = fallbackToday || new Date().toISOString().split('T')[0];
+    const isoRe = /^\d{4}-\d{2}-\d{2}$/;
+    const expiryIso = isoRe.test(show.expiryDate || '') ? show.expiryDate : '';
+    if (isoRe.test(show.startDate || '')) {
+        const start = show.startDate;
+        const end = expiryIso && expiryIso >= start ? expiryIso : start;
+        return { startDate: start, endDate: end, parsedEnd: expiryIso || '' };
+    }
+
+    const months = {
+        jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3,
+        apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7,
+        aug: 8, august: 8, sep: 9, sept: 9, september: 9,
+        oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12
+    };
+    const raw = (show.dates || '').trim();
+    const cleaned = raw
+        .replace(/\([^)]*\)/g, '')
+        .replace(/\b(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\b\.?/gi, '')
+        .replace(/(\d+)(st|nd|rd|th)\b/gi, '$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    if (/^booking\s+until\b/i.test(cleaned)) {
+        const start = expiryIso && expiryIso < todayIso ? expiryIso : todayIso;
+        return { startDate: start, endDate: expiryIso || start, parsedEnd: expiryIso || '' };
+    }
+
+    const pad = n => String(n).padStart(2, '0');
+    const years = [...cleaned.matchAll(/\b(20\d{2})\b/g)].map(m => parseInt(m[1], 10));
+    const expYear = expiryIso ? parseInt(expiryIso.slice(0, 4), 10) : parseInt(todayIso.slice(0, 4), 10);
+    const expMonth = expiryIso ? parseInt(expiryIso.slice(5, 7), 10) : parseInt(todayIso.slice(5, 7), 10);
+    const monthPat = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+
+    const mDdm = cleaned.match(new RegExp(`^\\s*(\\d{1,2})\\s*[–—-]\\s*(\\d{1,2})\\s+(${monthPat})\\b(?:\\s*,?\\s*(20\\d{2}))?`, 'i'));
+    const allDm = [...cleaned.matchAll(new RegExp(`\\b(\\d{1,2})\\s+(${monthPat})\\b(?:\\s*,?\\s*(20\\d{2}))?`, 'gi'))];
+    const mMd = cleaned.match(new RegExp(`\\b(${monthPat})\\s+(\\d{1,2})(?:\\s*[–—-]\\s*(\\d{1,2}))?\\b(?:[^0-9]*(20\\d{2}))?`, 'i'));
+
+    let day = null, month = null, year = null, parsedEnd = '';
+    if (mDdm) {
+        day = parseInt(mDdm[1], 10);
+        const endDay = parseInt(mDdm[2], 10);
+        month = months[mDdm[3].toLowerCase()];
+        year = mDdm[4] ? parseInt(mDdm[4], 10) : (years[0] || expYear);
+        parsedEnd = `${year}-${pad(month)}-${pad(endDay)}`;
+    } else if (allDm.length > 0 && (!mMd || allDm[0].index <= mMd.index)) {
+        const first = allDm[0];
+        day = parseInt(first[1], 10);
+        month = months[first[2].toLowerCase()];
+        const last = allDm.length > 1 ? allDm[allDm.length - 1] : null;
+        if (first[3]) {
+            year = parseInt(first[3], 10);
+        } else {
+            const endYr = years.length ? years[years.length - 1] : expYear;
+            const endM = last ? months[last[2].toLowerCase()] : expMonth;
+            year = month > endM ? endYr - 1 : endYr;
+        }
+        if (last) {
+            const lDay = parseInt(last[1], 10);
+            const lMonth = months[last[2].toLowerCase()];
+            const lYear = last[3] ? parseInt(last[3], 10) : (years.length ? years[years.length - 1] : year);
+            parsedEnd = `${lYear}-${pad(lMonth)}-${pad(lDay)}`;
+        } else {
+            parsedEnd = `${year}-${pad(month)}-${pad(day)}`;
+        }
+    } else if (mMd) {
+        month = months[mMd[1].toLowerCase()];
+        day = parseInt(mMd[2], 10);
+        year = mMd[4] ? parseInt(mMd[4], 10) : (years.length ? years[years.length - 1] : expYear);
+        const endDay = mMd[3] ? parseInt(mMd[3], 10) : day;
+        parsedEnd = `${year}-${pad(month)}-${pad(endDay)}`;
+    }
+
+    if (year && month && day) {
+        let start = `${year}-${pad(month)}-${pad(day)}`;
+        const endCandidate = expiryIso || parsedEnd || start;
+        if (expiryIso && start > expiryIso) start = expiryIso;
+        return { startDate: start, endDate: endCandidate >= start ? endCandidate : start, parsedEnd };
+    }
+
+    const fallbackStart = expiryIso && expiryIso < todayIso ? expiryIso : todayIso;
+    return { startDate: fallbackStart, endDate: expiryIso || fallbackStart, parsedEnd: '' };
+}
+
+function handleWhatsOnDatesInput() {
+    const datesVal = document.getElementById('wo-dates')?.value.trim() || '';
+    const startEl = document.getElementById('wo-start-date');
+    const expiryEl = document.getElementById('wo-expiry');
+    if (datesVal) {
+        const parsed = parseWhatsOnIsoDates({ dates: datesVal, expiryDate: expiryEl?.value || '' });
+        if (startEl && !whatsOnStartDateManual && parsed.startDate) {
+            startEl.value = parsed.startDate;
+        }
+        if (expiryEl && !expiryEl.value && parsed.parsedEnd) {
+            expiryEl.value = parsed.parsedEnd;
+        }
+    }
+    updateWhatsOnSeoPreview();
+}
+window.handleWhatsOnDatesInput = handleWhatsOnDatesInput;
+
+function updateWhatsOnSeoPreview() {
+    const datesBadge = document.getElementById('wo-seo-dates-badge');
+    const venueBadge = document.getElementById('wo-seo-venue-badge');
+    if (!datesBadge || !venueBadge) return;
+
+    const datesVal = document.getElementById('wo-dates')?.value.trim() || '';
+    const startVal = document.getElementById('wo-start-date')?.value || '';
+    const expiryVal = document.getElementById('wo-expiry')?.value || '';
+    const venueVal = document.getElementById('wo-venue')?.value.trim() || '';
+    const regionVal = document.getElementById('wo-region')?.value.trim() || 'West Midlands';
+
+    const { startDate, endDate } = parseWhatsOnIsoDates({ dates: datesVal, startDate: startVal, expiryDate: expiryVal });
+    datesBadge.innerHTML = `<i class="fa-solid fa-circle-check" style="margin-right:4px;"></i> Dates: ${startDate} &rarr; ${endDate}`;
+
+    if (!venueVal) {
+        venueBadge.style.background = '#f1f5f9';
+        venueBadge.style.color = '#334155';
+        venueBadge.style.borderColor = '#cbd5e1';
+        venueBadge.textContent = 'Venue Address: Enter venue above';
+        return;
+    }
+
+    const vm = resolveWhatsOnVenueMeta(venueVal, regionVal);
+    if (vm.matched) {
+        venueBadge.style.background = '#ecfdf5';
+        venueBadge.style.color = '#065f46';
+        venueBadge.style.borderColor = '#a7f3d0';
+        venueBadge.innerHTML = `<i class="fa-solid fa-circle-check" style="margin-right:4px;"></i> ${escapeGuideTemplateHtml(vm.address.streetAddress)}, ${escapeGuideTemplateHtml(vm.address.addressLocality)} ${escapeGuideTemplateHtml(vm.address.postalCode)}`;
+    } else {
+        venueBadge.style.background = '#fffbeb';
+        venueBadge.style.color = '#92400e';
+        venueBadge.style.borderColor = '#fde68a';
+        venueBadge.innerHTML = `<i class="fa-solid fa-location-dot" style="margin-right:4px;"></i> Regional fallback: ${escapeGuideTemplateHtml(vm.address.addressLocality)}, ${escapeGuideTemplateHtml(vm.address.addressRegion)} (GB)`;
+    }
+}
+window.updateWhatsOnSeoPreview = updateWhatsOnSeoPreview;
+
+function buildWhatsOnSchemaPayload(activeShows, todayIso) {
+    return {
+        "@context": "https://schema.org",
+        "@type": "ItemList",
+        "name": "What's On: West Midlands Family Theatre & Relaxed Shows",
+        "itemListElement": activeShows.map((s, index) => {
+            const venueMeta = resolveWhatsOnVenueMeta(s.venue, s.region);
+            const { startDate, endDate } = parseWhatsOnIsoDates(s, todayIso);
+            const cleanDesc = (s.desc || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+                || `${s.title} at ${venueMeta.name}.`;
+            const showUrl = s.siteLink || s.ticketLink || `https://behindthemagiccurtain.co.uk/whats-on.html?q=${encodeURIComponent(s.title)}`;
+            const imageUrl = s.image
+                ? (s.image.startsWith('http') ? s.image : `https://behindthemagiccurtain.co.uk/images/${s.image}`)
+                : 'https://behindthemagiccurtain.co.uk/images/paddington-the-musical.jpg';
+            const accessFeatures = [];
+            if (s.tags?.relaxed) accessFeatures.push('relaxedPerformance');
+            if (s.tags?.bsl) accessFeatures.push('signLanguageInterpretation');
+            if (s.tags?.captioned) accessFeatures.push('captions');
+            if (s.tags?.audioDescribed) accessFeatures.push('audioDescription');
+
+            const eventObj = {
+                "@type": "TheaterEvent",
+                "name": s.title,
+                "description": cleanDesc.slice(0, 300),
+                "url": showUrl,
+                "startDate": startDate,
+                "endDate": endDate,
+                "eventStatus": "https://schema.org/EventScheduled",
+                "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+                "image": [imageUrl],
+                "location": {
+                    "@type": "Place",
+                    "name": venueMeta.name,
+                    "address": venueMeta.address
+                },
+                "performer": {
+                    "@type": "PerformingGroup",
+                    "name": `${s.title} Production Company`
+                },
+                "organizer": {
+                    "@type": "Organization",
+                    "name": venueMeta.organizerName,
+                    "url": s.siteLink || venueMeta.url
+                },
+                "offers": {
+                    "@type": "Offer",
+                    "url": s.ticketLink || showUrl,
+                    "priceCurrency": "GBP",
+                    "availability": "https://schema.org/InStock",
+                    "validFrom": startDate
+                }
+            };
+            if (accessFeatures.length > 0) eventObj.accessibilityFeature = accessFeatures;
+
+            return {
+                "@type": "ListItem",
+                "position": index + 1,
+                "item": eventObj
+            };
+        })
+    };
+}
+
+function buildStaticWhatsOnCardsHtml(activeShows) {
+    return activeShows.map(s => {
+        const cleanDesc = (s.desc || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        const imgSrc = s.image ? `images/${escapeGuideTemplateHtml(s.image)}` : 'images/paddington-the-musical.jpg';
+        let tagsHtml = `<span class="tag tag-age">${escapeGuideTemplateHtml(s.age || 'Ages 4+')}</span>`;
+        if (s.tags?.relaxed) tagsHtml += `<span class="tag tag-sensory"><i class="fa-solid fa-heart"></i> Relaxed</span>`;
+        if (s.tags?.bsl) tagsHtml += `<span class="tag tag-touring"><i class="fa-solid fa-hands-asl-interpreting"></i> BSL</span>`;
+        if (s.tags?.captioned) tagsHtml += `<span class="tag tag-age"><i class="fa-solid fa-closed-captioning"></i> Captioned</span>`;
+        if (s.tags?.audioDescribed) tagsHtml += `<span class="tag tag-mature"><i class="fa-solid fa-headphones"></i> Audio Described</span>`;
+        const btns = [];
+        if (s.ticketLink) btns.push(`<a href="${escapeGuideTemplateHtml(s.ticketLink)}" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">Book Tickets</a>`);
+        if (s.siteLink) btns.push(`<a href="${escapeGuideTemplateHtml(s.siteLink)}" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">Production Website</a>`);
+        return `                <article class="listing-card">
+                    <div class="listing-image">
+                        <img src="${imgSrc}" alt="${escapeGuideTemplateHtml(s.title)}" loading="lazy" decoding="async">
+                    </div>
+                    <div class="listing-content">
+                        <h3>${escapeGuideTemplateHtml(s.title)}</h3>
+                        <div class="card-tags">${tagsHtml}</div>
+                        <ul class="listing-info">
+                            <li><i class="fa-solid fa-location-dot"></i> <span>${escapeGuideTemplateHtml(s.venue)}</span></li>
+                            <li><i class="fa-solid fa-calendar-days"></i> <span>${escapeGuideTemplateHtml(s.dates)}</span></li>
+                            ${s.runtime ? `<li><i class="fa-solid fa-clock"></i> <span>${escapeGuideTemplateHtml(s.runtime)}</span></li>` : ''}
+                        </ul>
+                        <p>${escapeGuideTemplateHtml(cleanDesc)}</p>
+                        <div style="margin-top: auto; display: flex; gap: 12px; flex-wrap: wrap;">
+                            ${btns.join('\n                            ')}
+                        </div>
+                    </div>
+                </article>`;
+    }).join('\n\n');
+}
+
+function resolveReviewTheaterEventSchema(d, cleanSummary, accessFeatures = []) {
     const primaryHaystack = `${d.slug || ''} ${d.title || ''} ${d.subtitle || ''} ${d.summary || ''}`.toLowerCase();
     const secondaryHaystack = `${d.bodyHtml || ''}`.toLowerCase();
-    const venue = venues.find(v => v.match.some(k => primaryHaystack.includes(k)))
-        || venues.find(v => v.match.some(k => secondaryHaystack.includes(k)))
-        || venues[venues.length - 1];
+    const venue = BTMC_UK_VENUES.find(v => v.match.some(k => primaryHaystack.includes(k)))
+        || BTMC_UK_VENUES.find(v => v.match.some(k => secondaryHaystack.includes(k)))
+        || BTMC_UK_VENUES[1];
     const baseDateStr = (d.startDate || d.dateDrafted || d.dateModified || '2026-11-25').substring(0, 10);
     let endDateStr = d.endDate ? String(d.endDate).substring(0, 10) : '';
     if (!endDateStr) {
@@ -3985,6 +4328,7 @@ function buildFullNewsPageHtml(d, allNews = null) {
                 "@id": `${canonicalUrl}#newsarticle`,
                 "mainEntityOfPage": canonicalUrl,
                 "headline": d.title,
+                "articleSection": d.category || "Theatre News",
                 "image": [`https://behindthemagiccurtain.co.uk/images/${d.mainImage}`],
                 "datePublished": schemaDatePublished,
                 "dateModified": schemaDateModified,
@@ -3993,7 +4337,7 @@ function buildFullNewsPageHtml(d, allNews = null) {
                     "@type": "Person",
                     "name": d.author,
                     "jobTitle": "Theatre Critic & Features Writer",
-                    "url": "https://behindthemagiccurtain.co.uk/about.html"
+                    "url": "https://behindthemagiccurtain.co.uk/"
                 }],
                 "publisher": {
                     "@type": "Organization",
@@ -4038,7 +4382,7 @@ function buildFullNewsPageHtml(d, allNews = null) {
     <meta property="article:published_time" content="${escapeGuideTemplateHtml(schemaDatePublished)}">
     <meta property="article:modified_time" content="${escapeGuideTemplateHtml(schemaDateModified)}">
     <meta property="article:section" content="${escapeGuideTemplateHtml(d.category || 'Theatre News')}">
-    <meta property="article:author" content="https://behindthemagiccurtain.co.uk/about.html">
+    <meta property="article:author" content="https://behindthemagiccurtain.co.uk/">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="${escapeGuideTemplateHtml(d.title)} | Behind the Magic Curtain">
     <meta name="twitter:description" content="${escapeGuideTemplateHtml(metaDesc)}">
@@ -4169,7 +4513,7 @@ function buildFullReviewPageHtml(d, allReviews = null) {
                     "@type": "Person",
                     "name": "Katy Rose Meaney",
                     "jobTitle": "Theatre Critic & Features Writer",
-                    "url": "https://behindthemagiccurtain.co.uk/about.html"
+                    "url": "https://behindthemagiccurtain.co.uk/"
                 },
                 "publisher": {
                     "@type": "Organization",
@@ -4219,7 +4563,7 @@ function buildFullReviewPageHtml(d, allReviews = null) {
     <meta property="article:published_time" content="${escapeGuideTemplateHtml((d.dateDrafted || d.dateModified || '2026-11-25').substring(0, 10))}">
     <meta property="article:modified_time" content="${escapeGuideTemplateHtml((d.dateModified || d.dateDrafted || '2026-11-25').substring(0, 10))}">
     <meta property="article:section" content="Theatre Reviews">
-    <meta property="article:author" content="https://behindthemagiccurtain.co.uk/about.html">
+    <meta property="article:author" content="https://behindthemagiccurtain.co.uk/">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="${escapeGuideTemplateHtml(d.title)} Review & Sensory Guide | Behind the Magic Curtain">
     <meta name="twitter:description" content="${escapeGuideTemplateHtml(metaDesc)}">
@@ -4408,7 +4752,13 @@ async function moveItemRank(type, index, direction) {
     showToast(`⏳ Saving new ${type} order...`, 'status-loading');
     try {
         await commitGitHubFile(creds.owner, creds.repo, creds.token, `data/${type}.json`, btoa(unescape(encodeURIComponent(JSON.stringify(list, null, 2)))), `Re-order ${type}`);
-        showToast(`✅ ${type} order updated!`, 'status-success');
+        if (type === 'whatson') {
+            await syncWhatsOnStaticPage(creds, list);
+            await syncRepositorySitemap(creds);
+        } else if (type === 'reviews' || type === 'news' || type === 'guides') {
+            await syncRepositorySitemap(creds, { [type]: list });
+        }
+        showToast(`✅ ${type} order & live pages updated!`, 'status-success');
     } catch (err) {
         showToast(`❌ Failed to save order: ${err.message}`, 'status-error');
     }
@@ -4715,7 +5065,13 @@ function attachDragEventListeners(type) {
                 showToast(`⏳ Saving new ${type} order...`, 'status-loading');
                 const creds = getCredentials();
                 await commitGitHubFile(creds.owner, creds.repo, creds.token, `data/${type}.json`, btoa(unescape(encodeURIComponent(JSON.stringify(list, null, 2)))), `Re-order ${type}`);
-                showToast(`✅ ${type} order updated!`, 'status-success');
+                if (type === 'whatson') {
+                    await syncWhatsOnStaticPage(creds, list);
+                    await syncRepositorySitemap(creds);
+                } else if (type === 'reviews' || type === 'news' || type === 'guides') {
+                    await syncRepositorySitemap(creds, { [type]: list });
+                }
+                showToast(`✅ ${type} order & live pages updated!`, 'status-success');
                 loadManagementDashboard();
             }
         });
@@ -4773,8 +5129,11 @@ async function deleteItem(type, id) {
     await commitGitHubFile(creds.owner, creds.repo, creds.token, file, btoa(unescape(encodeURIComponent(JSON.stringify(data, null, 2)))), `Delete from ${type}`);
     if (type === 'reviews' || type === 'news' || type === 'guides') {
         await syncRepositorySitemap(creds, { [type]: data });
+    } else if (type === 'whatson') {
+        await syncWhatsOnStaticPage(creds, data);
+        await syncRepositorySitemap(creds);
     }
-    showToast('✅ Entry deleted & sitemap.xml updated!', 'status-success');
+    showToast('✅ Entry deleted & live SEO synced!', 'status-success');
     loadManagementDashboard();
 }
 

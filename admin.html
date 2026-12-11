@@ -1072,6 +1072,8 @@
                 <li><button type="button" class="tab-btn" onclick="switchAdminTab('tab-navigation', this)"><i class="fa-solid fa-bars"></i> Nav Switchboard</button></li>
             </ul>
             <div class="sidebar-footer">
+                <div style="font-size:0.72rem; color:rgba(255,255,255,0.65); text-align:center; margin-bottom:6px; letter-spacing:0.3px;">BTMC Studio v2.1.0 &bull; Auto-SEO Active</div>
+                <button type="button" id="btn-sync-all-seo" onclick="syncAllSeoAndFeeds()" style="background:#0f766e; color:#fff;"><i class="fa-solid fa-arrows-rotate"></i> Sync All SEO &amp; Feeds</button>
                 <button type="button" onclick="toggleSettingsModal()" style="background:#333; color:#fff;"><i class="fa-solid fa-gear"></i> GitHub Token</button>
                 <button type="button" onclick="lockStudio()" style="background:#e53935; color:#fff;"><i class="fa-solid fa-lock"></i> Lock Studio</button>
             </div>
@@ -1242,11 +1244,11 @@
                                 </div>
                                 <div class="form-group">
                                     <label>Venue *</label>
-                                    <input type="text" id="wo-venue" required>
+                                    <input type="text" id="wo-venue" oninput="updateWhatsOnSeoPreview()" required>
                                 </div>
                                 <div class="form-group">
                                     <label>Region / Area (Location Filter) *</label>
-                                    <input type="text" id="wo-region" list="wo-region-presets" placeholder="e.g. West Midlands, London & West End, UK Tour" value="West Midlands" required>
+                                    <input type="text" id="wo-region" list="wo-region-presets" placeholder="e.g. West Midlands, London & West End, UK Tour" value="West Midlands" oninput="updateWhatsOnSeoPreview()" required>
                                     <datalist id="wo-region-presets">
                                         <option value="West Midlands">
                                         <option value="London &amp; West End">
@@ -1263,15 +1265,25 @@
                                 </div>
                                 <div class="form-group">
                                     <label>Dates *</label>
-                                    <input type="text" id="wo-dates" placeholder="e.g. Booking until October 2026" required>
+                                    <input type="text" id="wo-dates" placeholder="e.g. Fri 27 Nov 2026 – Sat 2 Jan 2027" oninput="handleWhatsOnDatesInput()" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Start Date (SEO — Auto-Filled)</label>
+                                    <input type="date" id="wo-start-date" oninput="markWhatsOnStartDateManual(); updateWhatsOnSeoPreview()">
+                                    <small style="color:var(--color-text-light); font-size:0.74rem; margin-top:3px; display:block;">Auto-parsed from Dates for Google Events. Optional manual override.</small>
                                 </div>
                                 <div class="form-group">
                                     <label>Auto-Expiry Date</label>
-                                    <input type="date" id="wo-expiry">
+                                    <input type="date" id="wo-expiry" oninput="updateWhatsOnSeoPreview()">
                                 </div>
                                 <div class="form-group">
                                     <label>Running Time</label>
                                     <input type="text" id="wo-runtime" placeholder="e.g. 2hrs 15mins (incl. interval)">
+                                </div>
+                                <div class="form-group full" id="wo-seo-preview" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; display:flex; flex-wrap:wrap; align-items:center; gap:10px; font-size:0.8rem; color:#334155;">
+                                    <strong style="color:#0f172a; display:inline-flex; align-items:center; gap:6px;"><i class="fa-solid fa-magnifying-glass-chart" style="color:#0f766e;"></i> Google Events Schema Preview:</strong>
+                                    <span id="wo-seo-dates-badge" style="background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; padding:3px 9px; border-radius:6px; font-weight:600;">Start &amp; End Date: Auto-resolved on save</span>
+                                    <span id="wo-seo-venue-badge" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:3px 9px; border-radius:6px; font-weight:500;">Venue Address: Enter venue above</span>
                                 </div>
                                 <div class="form-group">
                                     <label>Age Advisory (Filter Tag) *</label>
@@ -2214,7 +2226,7 @@
     </div>
 
     <div id="status-toast"></div>
-    <script src="admin.js?v=2.0.2"></script>
+    <script src="admin.js?v=2.1.0"></script>
     <script src="newsletter.js"></script>
 </body>
 </html>

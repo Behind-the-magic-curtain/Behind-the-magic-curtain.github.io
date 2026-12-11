@@ -571,6 +571,203 @@ function updateCustomRatedCount() {
 }
 
 /* --- 6. What's On Directory --- */
+const BTMC_WHATSON_VENUES = [
+    { match: ['wolverhampton grand', 'grand theatre'], name: 'Wolverhampton Grand Theatre', streetAddress: 'Lichfield Street', addressLocality: 'Wolverhampton', addressRegion: 'West Midlands', postalCode: 'WV1 1DE', url: 'https://www.grandtheatre.co.uk/' },
+    { match: ['birmingham rep', 'the rep', 'centenary square'], name: 'Birmingham Rep', streetAddress: '6 Centenary Square, Broad Street', addressLocality: 'Birmingham', addressRegion: 'West Midlands', postalCode: 'B1 2EP', url: 'https://www.birmingham-rep.co.uk/' },
+    { match: ['hippodrome', 'patrick studio'], name: 'Birmingham Hippodrome', streetAddress: 'Hurst Street, Southside', addressLocality: 'Birmingham', addressRegion: 'West Midlands', postalCode: 'B5 4TB', url: 'https://www.birminghamhippodrome.com/' },
+    { match: ['the alexandra', 'alexandra theatre'], name: 'The Alexandra, Birmingham', streetAddress: 'Suffolk Street Queensway', addressLocality: 'Birmingham', addressRegion: 'West Midlands', postalCode: 'B5 4DS', url: 'https://www.atgtickets.com/venues/the-alexandra-birmingham/' },
+    { match: ['midlands arts centre', 'mac (midlands', 'mac birmingham', 'cannon hill'], name: 'Midlands Arts Centre (MAC)', streetAddress: 'Cannon Hill Park', addressLocality: 'Birmingham', addressRegion: 'West Midlands', postalCode: 'B12 9QH', url: 'https://macbirmingham.co.uk/' },
+    { match: ['symphony hall', 'town hall', 'b:music'], name: 'Symphony Hall & Town Hall (B:Music)', streetAddress: '8 Centenary Square, Broad Street', addressLocality: 'Birmingham', addressRegion: 'West Midlands', postalCode: 'B1 2EA', url: 'https://bmusic.co.uk/' },
+    { match: ['utilita arena'], name: 'Utilita Arena Birmingham', streetAddress: 'King Edwards Road', addressLocality: 'Birmingham', addressRegion: 'West Midlands', postalCode: 'B1 2AA', url: 'https://www.utilitaarenabham.co.uk/' },
+    { match: ['bp pulse', 'nec arena'], name: 'BP Pulse LIVE', streetAddress: 'Perimeter Road, National Exhibition Centre', addressLocality: 'Birmingham', addressRegion: 'West Midlands', postalCode: 'B40 1NT', url: 'https://www.bppulselive.co.uk/' },
+    { match: ['lichfield garrick', 'garrick'], name: 'Lichfield Garrick Theatre', streetAddress: 'Castle Dyke', addressLocality: 'Lichfield', addressRegion: 'Staffordshire', postalCode: 'WS13 6HR', url: 'https://www.lichfieldgarrick.com/' },
+    { match: ['stafford gatehouse', 'gatehouse theatre'], name: 'Stafford Gatehouse Theatre', streetAddress: 'Eastgate Street', addressLocality: 'Stafford', addressRegion: 'Staffordshire', postalCode: 'ST16 2LT', url: 'https://www.gatehousetheatre.co.uk/' },
+    { match: ['regent theatre'], name: 'Regent Theatre', streetAddress: 'Piccadilly', addressLocality: 'Stoke-on-Trent', addressRegion: 'Staffordshire', postalCode: 'ST1 1AP', url: 'https://www.atgtickets.com/venues/regent-theatre/' },
+    { match: ['new vic'], name: 'New Vic Theatre', streetAddress: 'Etruria Road', addressLocality: 'Newcastle-under-Lyme', addressRegion: 'Staffordshire', postalCode: 'ST5 0JG', url: 'https://www.newvictheatre.org.uk/' },
+    { match: ['belgrade theatre', 'belgrade'], name: 'Belgrade Theatre', streetAddress: 'Belgrade Square, Corporation Street', addressLocality: 'Coventry', addressRegion: 'West Midlands', postalCode: 'CV1 1GS', url: 'https://www.belgrade.co.uk/' },
+    { match: ['warwick arts centre'], name: 'Warwick Arts Centre', streetAddress: 'University of Warwick', addressLocality: 'Coventry', addressRegion: 'West Midlands', postalCode: 'CV4 7AL', url: 'https://www.warwickartscentre.co.uk/' },
+    { match: ['royal shakespeare', '(rsc)', 'swan theatre'], name: 'Royal Shakespeare Theatre (RSC)', streetAddress: 'Waterside', addressLocality: 'Stratford-upon-Avon', addressRegion: 'Warwickshire', postalCode: 'CV37 6BB', url: 'https://www.rsc.org.uk/' },
+    { match: ['curve theatre', 'curve'], name: 'Curve Theatre', streetAddress: '60 Rutland Street', addressLocality: 'Leicester', addressRegion: 'Leicestershire', postalCode: 'LE1 1SB', url: 'https://www.curveonline.co.uk/' },
+    { match: ['derby theatre'], name: 'Derby Theatre', streetAddress: '15 Theatre Walk, Derbion', addressLocality: 'Derby', addressRegion: 'Derbyshire', postalCode: 'DE1 2NF', url: 'https://derbytheatre.co.uk/' },
+    { match: ['theatre royal & royal concert hall', 'theatre royal and royal concert hall', 'nottingham theatre royal'], name: 'Theatre Royal & Royal Concert Hall', streetAddress: 'Theatre Square', addressLocality: 'Nottingham', addressRegion: 'Nottinghamshire', postalCode: 'NG1 5ND', url: 'https://trch.co.uk/' },
+    { match: ['nottingham playhouse'], name: 'Nottingham Playhouse', streetAddress: 'Wellington Circus', addressLocality: 'Nottingham', addressRegion: 'Nottinghamshire', postalCode: 'NG1 5AF', url: 'https://nottinghamplayhouse.co.uk/' },
+    { match: ['savoy theatre'], name: 'The Savoy Theatre', streetAddress: 'Savoy Court, Strand', addressLocality: 'London', addressRegion: 'Greater London', postalCode: 'WC2R 0ET', url: 'https://www.thesavoytheatre.com/' },
+    { match: ['winter gardens'], name: 'Winter Gardens Blackpool', streetAddress: '97 Church Street', addressLocality: 'Blackpool', addressRegion: 'Lancashire', postalCode: 'FY1 1HL', url: 'https://www.wintergardensblackpool.co.uk/' }
+];
+
+function resolveWhatsOnVenueMeta(venueRaw, regionRaw) {
+    const venueStr = (venueRaw || '').trim();
+    const regionStr = (regionRaw || 'West Midlands').trim();
+    const hay = venueStr.toLowerCase();
+    const matched = BTMC_WHATSON_VENUES.find(v => v.match.some(k => hay.includes(k)));
+    if (matched) {
+        return {
+            name: venueStr || matched.name,
+            organizerName: matched.name,
+            url: matched.url,
+            address: {
+                "@type": "PostalAddress",
+                "streetAddress": matched.streetAddress,
+                "addressLocality": matched.addressLocality,
+                "addressRegion": matched.addressRegion,
+                "postalCode": matched.postalCode,
+                "addressCountry": "GB"
+            }
+        };
+    }
+    const parts = venueStr.split(',').map(p => p.trim()).filter(Boolean);
+    const locality = parts.length > 1 ? parts[parts.length - 1] : (regionStr === 'UK Tour' ? 'United Kingdom' : regionStr);
+    return {
+        name: venueStr || 'UK Touring Venues',
+        organizerName: venueStr || 'Behind the Magic Curtain',
+        url: 'https://behindthemagiccurtain.co.uk/whats-on.html',
+        address: {
+            "@type": "PostalAddress",
+            "streetAddress": venueStr || 'Selected UK Theatre Venues',
+            "addressLocality": locality,
+            "addressRegion": regionStr || 'West Midlands',
+            "addressCountry": "GB"
+        }
+    };
+}
+
+function parseWhatsOnIsoDates(show, fallbackToday) {
+    const todayIso = fallbackToday || new Date().toISOString().split('T')[0];
+    const isoRe = /^\d{4}-\d{2}-\d{2}$/;
+    const expiryIso = isoRe.test(show.expiryDate || '') ? show.expiryDate : '';
+    if (isoRe.test(show.startDate || '')) {
+        const start = show.startDate;
+        const end = expiryIso && expiryIso >= start ? expiryIso : start;
+        return { startDate: start, endDate: end };
+    }
+
+    const months = {
+        jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3,
+        apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7,
+        aug: 8, august: 8, sep: 9, sept: 9, september: 9,
+        oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12
+    };
+    const raw = (show.dates || '').trim();
+    const cleaned = raw
+        .replace(/\([^)]*\)/g, '')
+        .replace(/\b(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\b\.?/gi, '')
+        .replace(/(\d+)(st|nd|rd|th)\b/gi, '$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    if (/^booking\s+until\b/i.test(cleaned)) {
+        const start = expiryIso && expiryIso < todayIso ? expiryIso : todayIso;
+        return { startDate: start, endDate: expiryIso || start };
+    }
+
+    const years = [...cleaned.matchAll(/\b(20\d{2})\b/g)].map(m => parseInt(m[1], 10));
+    const expYear = expiryIso ? parseInt(expiryIso.slice(0, 4), 10) : parseInt(todayIso.slice(0, 4), 10);
+    const expMonth = expiryIso ? parseInt(expiryIso.slice(5, 7), 10) : parseInt(todayIso.slice(5, 7), 10);
+    const monthPat = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+
+    const mDdm = cleaned.match(new RegExp(`^\\s*(\\d{1,2})\\s*[–—-]\\s*(\\d{1,2})\\s+(${monthPat})\\b(?:\\s*,?\\s*(20\\d{2}))?`, 'i'));
+    const mDm = cleaned.match(new RegExp(`\\b(\\d{1,2})\\s+(${monthPat})\\b(?:\\s*,?\\s*(20\\d{2}))?`, 'i'));
+    const mMd = cleaned.match(new RegExp(`\\b(${monthPat})\\s+(\\d{1,2})\\b(?:[^0-9]*(20\\d{2}))?`, 'i'));
+
+    let day = null, month = null, year = null;
+    if (mDdm) {
+        day = parseInt(mDdm[1], 10);
+        month = months[mDdm[3].toLowerCase()];
+        year = mDdm[4] ? parseInt(mDdm[4], 10) : (years[0] || expYear);
+    } else if (mDm && (!mMd || mDm.index <= mMd.index)) {
+        day = parseInt(mDm[1], 10);
+        month = months[mDm[2].toLowerCase()];
+        if (mDm[3]) {
+            year = parseInt(mDm[3], 10);
+        } else {
+            const endYr = years.length ? years[years.length - 1] : expYear;
+            const rest = cleaned.slice(mDm.index + mDm[0].length);
+            const mEndM = rest.match(new RegExp(`\\b(${monthPat})\\b`, 'i'));
+            const endM = mEndM ? months[mEndM[1].toLowerCase()] : expMonth;
+            year = month > endM ? endYr - 1 : endYr;
+        }
+    } else if (mMd) {
+        month = months[mMd[1].toLowerCase()];
+        day = parseInt(mMd[2], 10);
+        year = mMd[3] ? parseInt(mMd[3], 10) : (years.length ? years[years.length - 1] : expYear);
+    }
+
+    if (year && month && day) {
+        const pad = n => String(n).padStart(2, '0');
+        let start = `${year}-${pad(month)}-${pad(day)}`;
+        if (expiryIso && start > expiryIso) start = expiryIso;
+        return { startDate: start, endDate: expiryIso && expiryIso >= start ? expiryIso : start };
+    }
+
+    const fallbackStart = expiryIso && expiryIso < todayIso ? expiryIso : todayIso;
+    return { startDate: fallbackStart, endDate: expiryIso || fallbackStart };
+}
+
+function buildWhatsOnSchemaPayload(activeShows, todayIso) {
+    return {
+        "@context": "https://schema.org",
+        "@type": "ItemList",
+        "name": "What's On: West Midlands Family Theatre & Relaxed Shows",
+        "itemListElement": activeShows.map((s, index) => {
+            const venueMeta = resolveWhatsOnVenueMeta(s.venue, s.region);
+            const { startDate, endDate } = parseWhatsOnIsoDates(s, todayIso);
+            const cleanDesc = (s.desc || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+                || `${s.title} at ${venueMeta.name}.`;
+            const showUrl = s.siteLink || s.ticketLink || `https://behindthemagiccurtain.co.uk/whats-on.html?q=${encodeURIComponent(s.title)}`;
+            const imageUrl = s.image
+                ? (s.image.startsWith('http') ? s.image : `https://behindthemagiccurtain.co.uk/images/${s.image}`)
+                : 'https://behindthemagiccurtain.co.uk/images/paddington-the-musical.jpg';
+            const accessFeatures = [];
+            if (s.tags?.relaxed) accessFeatures.push('relaxedPerformance');
+            if (s.tags?.bsl) accessFeatures.push('signLanguageInterpretation');
+            if (s.tags?.captioned) accessFeatures.push('captions');
+            if (s.tags?.audioDescribed) accessFeatures.push('audioDescription');
+
+            const eventObj = {
+                "@type": "TheaterEvent",
+                "name": s.title,
+                "description": cleanDesc.slice(0, 300),
+                "url": showUrl,
+                "startDate": startDate,
+                "endDate": endDate,
+                "eventStatus": "https://schema.org/EventScheduled",
+                "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+                "image": [imageUrl],
+                "location": {
+                    "@type": "Place",
+                    "name": venueMeta.name,
+                    "address": venueMeta.address
+                },
+                "performer": {
+                    "@type": "PerformingGroup",
+                    "name": `${s.title} Production Company`
+                },
+                "organizer": {
+                    "@type": "Organization",
+                    "name": venueMeta.organizerName,
+                    "url": s.siteLink || venueMeta.url
+                },
+                "offers": {
+                    "@type": "Offer",
+                    "url": s.ticketLink || showUrl,
+                    "priceCurrency": "GBP",
+                    "availability": "https://schema.org/InStock",
+                    "validFrom": startDate
+                }
+            };
+            if (accessFeatures.length > 0) {
+                eventObj.accessibilityFeature = accessFeatures;
+            }
+
+            return {
+                "@type": "ListItem",
+                "position": index + 1,
+                "item": eventObj
+            };
+        })
+    };
+}
+
 async function loadWhatsOnDirectory() {
     const container = document.getElementById('whatson-list');
     const searchInput = document.getElementById('whatson-search-input');
@@ -601,33 +798,16 @@ async function loadWhatsOnDirectory() {
             .filter(s => s.status !== 'draft' && (!s.expiryDate || s.expiryDate >= today))
             .sort((a, b) => (Number(a.rank) || 999) - (Number(b.rank) || 999));
 
-        const schemaData = {
-            "@context": "https://schema.org",
-            "@type": "ItemList",
-            "itemListElement": activeShows.map((s, index) => ({
-                "@type": "ListItem",
-                "position": index + 1,
-                "item": {
-                    "@type": "TheaterEvent",
-                    "name": s.title,
-                    "description": (s.desc || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
-                    "url": s.siteLink || `https://behindthemagiccurtain.co.uk/whats-on.html?q=${encodeURIComponent(s.title)}`,
-                    "location": {
-                        "@type": "Place",
-                        "name": s.venue,
-                        "address": {
-                            "@type": "PostalAddress",
-                            "addressRegion": s.region || "West Midlands"
-                        }
-                    }
-                }
-            }))
-        };
-        
-        const scriptTag = document.createElement('script');
-        scriptTag.type = 'application/ld+json';
-        scriptTag.text = JSON.stringify(schemaData);
-        document.head.appendChild(scriptTag);
+        const schemaData = buildWhatsOnSchemaPayload(activeShows, today);
+
+        let scriptTag = document.getElementById('whatson-events-schema');
+        if (!scriptTag) {
+            scriptTag = document.createElement('script');
+            scriptTag.id = 'whatson-events-schema';
+            scriptTag.type = 'application/ld+json';
+            document.head.appendChild(scriptTag);
+        }
+        scriptTag.textContent = JSON.stringify(schemaData);
 
         let selectedType = 'all';
         let selectedLocation = 'all';
