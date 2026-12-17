@@ -492,11 +492,16 @@ function sanitizeEditorHtml(html, utmContext = null) {
             el.style.removeProperty('font-size');
             el.style.removeProperty('line-height');
             el.style.removeProperty('direction');
-            if (el.tagName === 'H2' || el.tagName === 'H3' || el.tagName === 'P' || el.tagName === 'LI' || el.tagName === 'DIV') {
-                el.style.removeProperty('color');
-                el.style.removeProperty('margin');
-                el.style.removeProperty('margin-top');
-                el.style.removeProperty('margin-bottom');
+            if (el.tagName === 'H2' || el.tagName === 'H3' || el.tagName === 'H4' || el.tagName === 'P' || el.tagName === 'LI' || el.tagName === 'DIV' || el.tagName === 'SPAN') {
+                ['color', 'background', 'background-color', 'font-size', 'font-family', 'line-height', 'margin', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right', 'padding', 'padding-top', 'padding-bottom'].forEach(prop => {
+                    el.style.removeProperty(prop);
+                });
+                const rawStyle = el.getAttribute('style') || '';
+                if (/\bmso-/i.test(rawStyle)) {
+                    const cleanedStyle = rawStyle.split(';').map(s => s.trim()).filter(s => s && !/^mso-/i.test(s)).join('; ');
+                    if (cleanedStyle) el.setAttribute('style', cleanedStyle);
+                    else el.removeAttribute('style');
+                }
             }
             if (!el.getAttribute('style') || el.getAttribute('style').trim() === '') {
                 el.removeAttribute('style');
@@ -557,14 +562,11 @@ function sanitizeEditorHtml(html, utmContext = null) {
         }
     });
 
-    // 4. Clean up redundant empty container divs/paragraphs directly adjacent to headings
+    // 4. Clean up redundant empty paragraphs/spacer blocks
     div.querySelectorAll('div, p').forEach(p => {
-        if (!p.textContent.trim() && p.querySelectorAll('img, iframe, video').length === 0) {
-            const prev = p.previousElementSibling;
-            const next = p.nextElementSibling;
-            if ((prev && /^H[1-6]$/.test(prev.tagName)) || (next && /^H[1-6]$/.test(next.tagName))) {
-                p.remove();
-            }
+        const plainText = (p.textContent || '').replace(/\u00a0/g, '').trim();
+        if (!plainText && p.querySelectorAll('img, iframe, video, a, button').length === 0) {
+            p.remove();
         }
     });
 
@@ -2151,7 +2153,7 @@ async function handleReviewSubmit(forceDraft = false) {
         const previousSlug = existingItem?.slug || '';
         
         const primaryImage = reviewImages.length > 0 ? reviewImages[0].name : (existingItem?.mainImage || 'placeholder.webp');
-        const carouselImages = reviewImages.slice(1).map(img => img.name);
+        const carouselImages = [...new Set(reviewImages.slice(1).map(img => img.name).filter(name => name && name !== primaryImage))];
         const tipsHtmlContent = document.getElementById('rev-tips-wysiwyg') ? document.getElementById('rev-tips-wysiwyg').innerHTML : '';
         const revCampaign = slugifyForUtm(slug || title, 'show-review');
 
@@ -2177,7 +2179,10 @@ async function handleReviewSubmit(forceDraft = false) {
             rank: existingItem ? (Number(existingItem.rank) || 1) : 1,
             status: isPublished ? 'published' : 'draft',
             dateDrafted: existingItem?.dateDrafted || nowIso,
-            dateModified: nowIso
+            dateModified: nowIso,
+            ...(existingItem?.startDate ? { startDate: existingItem.startDate } : {}),
+            ...(existingItem?.endDate ? { endDate: existingItem.endDate } : {}),
+            ...(existingItem?.venue ? { venue: existingItem.venue } : {})
         };
 
         const updatedReviews = editId ? reviews.map(r => r.id === editId ? reviewEntry : r) : [reviewEntry, ...reviews];
@@ -2248,7 +2253,7 @@ async function handleNewsSubmit(forceDraft = false) {
         const previousSlug = existing?.slug || '';
 
         const primaryImage = newsImages.length > 0 ? newsImages[0].name : (existing?.mainImage || 'news-default.webp');
-        const carouselImages = newsImages.slice(1).map(img => img.name);
+        const carouselImages = [...new Set(newsImages.slice(1).map(img => img.name).filter(name => name && name !== primaryImage))];
 
         // Date logic:
         // On news stories the date shown on the HTML should be the date that it's published, not the draft date.
@@ -3896,14 +3901,25 @@ ${pagesHtml}
 }
 window.buildFullGuidePageHtml = buildFullGuidePageHtml;
 
-function buildCleanMetaDescription(rawSummary, maxLen = 220) {
-    const text = String(rawSummary || '').trim();
+function buildCleanMetaDescription(rawSummary, maxLen = 155) {
+    const text = String(rawSummary || '').replace(/<[^>]+>/g, ' ').trim();
     if (!text) return 'Sensory-friendly family theatre reviews, news, and accessibility guides across the West Midlands from Behind the Magic Curtain.';
     const firstPara = text.split(/\n\s*\n|\r?\n/).map(p => p.replace(/\s+/g, ' ').trim()).find(Boolean) || text.replace(/\s+/g, ' ').trim();
     if (firstPara.length <= maxLen) return firstPara;
-    const sliced = firstPara.slice(0, maxLen);
+
+    // Prefer a complete sentence boundary within 95..maxLen so snippets never cut off awkwardly mid-thought
+    const windowStr = firstPara.slice(0, maxLen + 1);
+    const sentenceMatches = [...windowStr.matchAll(/[.!?](?=\s|$)/g)];
+    if (sentenceMatches.length > 0) {
+        const lastEnd = sentenceMatches[sentenceMatches.length - 1].index + 1;
+        if (lastEnd >= 95 && lastEnd <= maxLen) {
+            return firstPara.slice(0, lastEnd).trim();
+        }
+    }
+
+    const sliced = firstPara.slice(0, maxLen - 1);
     const lastSpace = sliced.lastIndexOf(' ');
-    return (lastSpace > 120 ? sliced.slice(0, lastSpace) : sliced).replace(/[.,;:\s]+$/, '') + '...';
+    return (lastSpace > 95 ? sliced.slice(0, lastSpace) : sliced).replace(/[.,;:\s-]+$/, '') + '…';
 }
 
 const BTMC_UK_VENUES = [
@@ -4125,7 +4141,7 @@ function buildWhatsOnSchemaPayload(activeShows, todayIso) {
             const { startDate, endDate } = parseWhatsOnIsoDates(s, todayIso);
             const cleanDesc = (s.desc || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
                 || `${s.title} at ${venueMeta.name}.`;
-            const showUrl = s.siteLink || s.ticketLink || `https://behindthemagiccurtain.co.uk/whats-on.html?q=${encodeURIComponent(s.title)}`;
+            const showUrl = s.siteLink || s.ticketLink || `https://behindthemagiccurtain.co.uk/whats-on.html#q=${encodeURIComponent(s.title)}`;
             const imageUrl = s.image
                 ? (s.image.startsWith('http') ? s.image : `https://behindthemagiccurtain.co.uk/images/${s.image}`)
                 : 'https://behindthemagiccurtain.co.uk/images/paddington-the-musical.jpg';
@@ -4229,10 +4245,13 @@ function resolveReviewTheaterEventSchema(d, cleanSummary, accessFeatures = []) {
         }
     }
 
+    const todayIso = new Date().toISOString().substring(0, 10);
+    const isPastRun = Boolean(endDateStr && endDateStr < todayIso);
+
     return {
         "@type": "TheaterEvent",
         "name": d.title,
-        "description": buildCleanMetaDescription(cleanSummary, 220),
+        "description": buildCleanMetaDescription(cleanSummary, 155),
         "startDate": baseDateStr,
         "endDate": endDateStr,
         "eventStatus": "https://schema.org/EventScheduled",
@@ -4264,7 +4283,7 @@ function resolveReviewTheaterEventSchema(d, cleanSummary, accessFeatures = []) {
             "url": venue.url,
             "price": "15.00",
             "priceCurrency": "GBP",
-            "availability": "https://schema.org/InStock",
+            "availability": isPastRun ? "https://schema.org/SoldOut" : "https://schema.org/InStock",
             "validFrom": baseDateStr
         },
         ...(accessFeatures.length > 0 && { "accessibilityFeature": [...new Set(accessFeatures)] })
@@ -4279,18 +4298,19 @@ function buildFullNewsPageHtml(d, allNews = null) {
     const canonicalUrl = `https://behindthemagiccurtain.co.uk/${d.slug}`;
     const robotsDirective = isDraft ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1';
     const cleanSummary = (d.summary || '').replace(/\s+/g, ' ').trim();
-    const metaDesc = buildCleanMetaDescription(d.summary, 220);
+    const metaDesc = buildCleanMetaDescription(d.summary, 155);
+    const uniqueGallery = [...new Set((Array.isArray(d.galleryImages) ? d.galleryImages : []).filter(imgName => imgName && imgName !== d.mainImage))];
     
     let gallerySection = '';
-    if (d.galleryImages && Array.isArray(d.galleryImages) && d.galleryImages.length > 0) {
+    if (uniqueGallery.length > 0) {
         gallerySection = `
         <div class="review-gallery">
             <h2>Photo Gallery</h2>
             <div class="swiper btmc-swiper">
                 <div class="swiper-wrapper">
-                    ${d.galleryImages.map(imgName => `
+                    ${uniqueGallery.map((imgName, idx) => `
                     <div class="swiper-slide">
-                        <img src="images/${imgName}" alt="Gallery photo for ${escapeGuideTemplateHtml(d.title)}" loading="lazy">
+                        <img src="images/${imgName}" alt="Gallery photo ${idx + 1} of ${uniqueGallery.length} for ${escapeGuideTemplateHtml(d.title)}" loading="lazy">
                     </div>`).join('\n')}
                 </div>
                 <div class="swiper-pagination"></div>
@@ -4435,7 +4455,7 @@ ${buildMoreArticlesSectionHtml('news', d.slug, allNews || currentCache.news || [
     </main>
     <footer class="site-footer">${getStaticFooterHtml()}</footer>
     <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"><\/script>
-    <script src="script.js"><\/script>
+    <script src="script.js?v=2.2.0"><\/script>
 </body>
 </html>`;
 }
@@ -4447,7 +4467,8 @@ function buildFullReviewPageHtml(d, allReviews = null) {
     const isDraft = d.status === 'draft';
     const robotsDirective = isDraft ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1';
     const cleanSummary = (d.summary || '').replace(/\s+/g, ' ').trim();
-    const metaDesc = buildCleanMetaDescription(d.summary, 220);
+    const metaDesc = buildCleanMetaDescription(d.summary, 155);
+    const uniqueGallery = [...new Set((Array.isArray(d.galleryImages) ? d.galleryImages : []).filter(imgName => imgName && imgName !== d.mainImage))];
 
     let tags = `<span class="tag tag-age">${escapeGuideTemplateHtml(d.age)}</span>`;
     if (d.tags?.adhd) tags += `\n<span class="tag tag-adhd">Sensory Strategy</span>`;
@@ -4460,21 +4481,21 @@ function buildFullReviewPageHtml(d, allReviews = null) {
         const wrappedTips = (/^<(ul|ol)\b/i.test(trimmedTips) || !/<li\b/i.test(trimmedTips))
             ? trimmedTips
             : `<ul>\n${trimmedTips}\n</ul>`;
-        tipsSection = `<article>\n<h3>Sensory Strategies & Parent Insights</h3>\n${wrappedTips}\n</article>`;
+        tipsSection = `<article>\n<h3>Sensory Strategies &amp; Parent Insights</h3>\n${wrappedTips}\n</article>`;
     } else if (d.tips && d.tips.length > 0) {
-        tipsSection = `<article>\n<h3>Sensory Strategies & Parent Insights</h3>\n<ul>\n${d.tips.map(t => `<li>${t}</li>`).join('\n')}\n</ul>\n</article>`;
+        tipsSection = `<article>\n<h3>Sensory Strategies &amp; Parent Insights</h3>\n<ul>\n${d.tips.map(t => `<li>${t}</li>`).join('\n')}\n</ul>\n</article>`;
     }
 
     let gallerySection = '';
-    if (d.galleryImages && Array.isArray(d.galleryImages) && d.galleryImages.length > 0) {
+    if (uniqueGallery.length > 0) {
         gallerySection = `
         <div class="review-gallery">
             <h2>Production Gallery</h2>
             <div class="swiper btmc-swiper">
                 <div class="swiper-wrapper">
-                    ${d.galleryImages.map(imgName => `
+                    ${uniqueGallery.map((imgName, idx) => `
                     <div class="swiper-slide">
-                        <img src="images/${imgName}" alt="Production scene from ${escapeGuideTemplateHtml(d.title)}" loading="lazy">
+                        <img src="images/${imgName}" alt="Production scene ${idx + 1} of ${uniqueGallery.length} from ${escapeGuideTemplateHtml(d.title)}" loading="lazy">
                     </div>`).join('\n')}
                 </div>
                 <div class="swiper-pagination"></div>
@@ -4617,7 +4638,7 @@ ${buildMoreArticlesSectionHtml('reviews', d.slug, allReviews || currentCache.rev
     </main>
     <footer class="site-footer">${getStaticFooterHtml()}</footer>
     <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"><\/script>
-    <script src="script.js"><\/script>
+    <script src="script.js?v=2.2.0"><\/script>
 </body>
 </html>`;
 }

@@ -14,6 +14,21 @@ try {
 }
 let btmcToastTimer = null;
 
+function getUrlFilterParam(key) {
+    const rawHash = (window.location.hash || '').replace(/^#/, '');
+    if (rawHash) {
+        const directParams = new URLSearchParams(rawHash.includes('=') ? rawHash : '');
+        const directVal = directParams.get(key);
+        if (directVal !== null) return directVal;
+        if (rawHash.includes('&')) {
+            const subParams = new URLSearchParams(rawHash.split('&').slice(1).join('&'));
+            const subVal = subParams.get(key);
+            if (subVal !== null) return subVal;
+        }
+    }
+    return new URLSearchParams(window.location.search).get(key);
+}
+
 // --- 0. BTMC Cookie Consent & Analytics Governance Manager ---
 document.addEventListener("DOMContentLoaded", function () {
     const consentStatus = localStorage.getItem("btmc_cookie_consent");
@@ -357,7 +372,7 @@ async function handleGlobalSearchInput(e) {
                     type: 'Family Guide',
                     title: g.title,
                     desc: g.standfirst || g.subtitle || 'Free interactive & downloadable West Midlands family guide',
-                    url: `family-guides.html?q=${encodeURIComponent(query)}`,
+                    url: `family-guides.html#q=${encodeURIComponent(query)}`,
                     badge: g.season || 'Family Guide'
                 });
             }
@@ -374,13 +389,13 @@ async function handleGlobalSearchInput(e) {
 
         whatson.forEach(w => {
             if (`${w.title} ${w.venue} ${w.desc}`.toLowerCase().includes(query)) {
-                matches.push({ type: "What's On", title: w.title, desc: `${w.venue} • ${w.dates}`, url: `whats-on.html?q=${encodeURIComponent(w.title)}`, badge: 'Live Show' });
+                matches.push({ type: "What's On", title: w.title, desc: `${w.venue} • ${w.dates}`, url: `whats-on.html#q=${encodeURIComponent(w.title)}`, badge: 'Live Show' });
             }
         });
 
         theatres.forEach(t => {
             if (`${t.name} ${t.location} ${t.accessibility} ${t.relaxed || ''}`.toLowerCase().includes(query)) {
-                matches.push({ type: 'Theatre Guide', title: t.name, desc: `${t.location} - ${t.accessibility.replace(/<[^>]+>/g, ' ').substring(0, 80)}...`, url: `theatre-guide.html?q=${encodeURIComponent(t.name)}`, badge: 'Venue' });
+                matches.push({ type: 'Theatre Guide', title: t.name, desc: `${t.location} - ${t.accessibility.replace(/<[^>]+>/g, ' ').substring(0, 80)}...`, url: `theatre-guide.html#q=${encodeURIComponent(t.name)}`, badge: 'Venue' });
             }
         });
 
@@ -393,7 +408,7 @@ async function handleGlobalSearchInput(e) {
 
         dlp.forEach(d => {
             if (`${d.name} ${d.land} ${d.sensoryNotes || ''} ${d.adhdTip || ''}`.toLowerCase().includes(query)) {
-                matches.push({ type: 'Disneyland Paris', title: d.name, desc: `${d.park} (${d.land}) - ${d.sensoryNotes || ''}`, url: `disneyland-paris.html?q=${encodeURIComponent(d.name)}#interactive-rater`, badge: 'DLP Sensory' });
+                matches.push({ type: 'Disneyland Paris', title: d.name, desc: `${d.park} (${d.land}) - ${d.sensoryNotes || ''}`, url: `disneyland-paris.html#interactive-rater&q=${encodeURIComponent(d.name)}`, badge: 'DLP Sensory' });
             }
         });
 
@@ -448,8 +463,7 @@ async function initInteractiveDisneylandRater() {
 
         updateCustomRatedCount();
 
-        const urlParams = new URLSearchParams(window.location.search);
-        const queryParam = urlParams.get('q');
+        const queryParam = getUrlFilterParam('q');
         if (queryParam && searchInput) searchInput.value = queryParam;
 
         let currentFilter = 'all';
@@ -472,6 +486,23 @@ async function initInteractiveDisneylandRater() {
         };
 
         render();
+
+        if ((window.location.hash || '').startsWith('#interactive-rater')) {
+            const anchorEl = document.getElementById('interactive-rater');
+            if (anchorEl) anchorEl.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        window.addEventListener('hashchange', () => {
+            const updatedQ = getUrlFilterParam('q');
+            if (updatedQ !== null && searchInput) {
+                searchInput.value = updatedQ;
+                render();
+            }
+            if ((window.location.hash || '').startsWith('#interactive-rater')) {
+                const anchorEl = document.getElementById('interactive-rater');
+                if (anchorEl) anchorEl.scrollIntoView({ behavior: 'smooth' });
+            }
+        });
 
         if (searchInput) searchInput.addEventListener('input', render);
 
@@ -713,7 +744,7 @@ function buildWhatsOnSchemaPayload(activeShows, todayIso) {
             const { startDate, endDate } = parseWhatsOnIsoDates(s, todayIso);
             const cleanDesc = (s.desc || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
                 || `${s.title} at ${venueMeta.name}.`;
-            const showUrl = s.siteLink || s.ticketLink || `https://behindthemagiccurtain.co.uk/whats-on.html?q=${encodeURIComponent(s.title)}`;
+            const showUrl = s.siteLink || s.ticketLink || `https://behindthemagiccurtain.co.uk/whats-on.html#q=${encodeURIComponent(s.title)}`;
             const imageUrl = s.image
                 ? (s.image.startsWith('http') ? s.image : `https://behindthemagiccurtain.co.uk/images/${s.image}`)
                 : 'https://behindthemagiccurtain.co.uk/images/paddington-the-musical.jpg';
@@ -907,27 +938,29 @@ async function loadWhatsOnDirectory() {
             });
         }
 
-        // Read URL query parameters
-        const urlParams = new URLSearchParams(window.location.search);
-        const queryParam = urlParams.get('q');
-        if (queryParam && searchInput) {
-            searchInput.value = queryParam;
-        }
-        const typeParam = urlParams.get('type');
-        if (typeParam) {
-            selectedType = typeParam;
-            typeButtons.forEach(b => b.classList.toggle('active', b.getAttribute('data-type') === typeParam));
-        }
-        const locParam = urlParams.get('location');
-        if (locParam) {
-            selectedLocation = locParam;
-            locationButtons.forEach(b => b.classList.toggle('active', b.getAttribute('data-location') === locParam));
-        }
-        const ageParam = urlParams.get('age');
-        if (ageParam) {
-            selectedAge = ageParam;
-            ageButtons.forEach(b => b.classList.toggle('active', b.getAttribute('data-age') === ageParam));
-        }
+        // Read URL hash or legacy query parameters (#q=... or ?q=...)
+        const applyUrlFilterParams = () => {
+            const queryParam = getUrlFilterParam('q');
+            if (queryParam !== null && searchInput) {
+                searchInput.value = queryParam;
+            }
+            const typeParam = getUrlFilterParam('type');
+            if (typeParam) {
+                selectedType = typeParam;
+                typeButtons.forEach(b => b.classList.toggle('active', b.getAttribute('data-type') === typeParam));
+            }
+            const locParam = getUrlFilterParam('location');
+            if (locParam) {
+                selectedLocation = locParam;
+                locationButtons.forEach(b => b.classList.toggle('active', b.getAttribute('data-location') === locParam));
+            }
+            const ageParam = getUrlFilterParam('age');
+            if (ageParam) {
+                selectedAge = ageParam;
+                ageButtons.forEach(b => b.classList.toggle('active', b.getAttribute('data-age') === ageParam));
+            }
+        };
+        applyUrlFilterParams();
 
         const render = () => {
             const q = searchInput ? searchInput.value.toLowerCase().trim() : '';
@@ -1170,6 +1203,11 @@ async function loadWhatsOnDirectory() {
             panelResetBtn.addEventListener('click', resetAllFilters);
         }
 
+        window.addEventListener('hashchange', () => {
+            applyUrlFilterParams();
+            render();
+        });
+
         render();
 
     } catch (e) {
@@ -1204,13 +1242,15 @@ async function loadTheatreGuideDirectory() {
                 }).join('');
         }
 
-        const urlParams = new URLSearchParams(window.location.search);
-        const queryParam = urlParams.get('q');
-        const locParam = urlParams.get('location');
-        if (queryParam && searchInput) searchInput.value = queryParam;
-        if (locParam && locationSelect && locations.includes(locParam)) {
-            locationSelect.value = locParam;
-        }
+        const applyTheatreUrlParams = () => {
+            const queryParam = getUrlFilterParam('q');
+            const locParam = getUrlFilterParam('location');
+            if (queryParam !== null && searchInput) searchInput.value = queryParam;
+            if (locParam && locationSelect && locations.includes(locParam)) {
+                locationSelect.value = locParam;
+            }
+        };
+        applyTheatreUrlParams();
 
         const renderQuickJumpPills = (activeLoc) => {
             if (!quickJumpContainer) return;
@@ -1308,6 +1348,10 @@ async function loadTheatreGuideDirectory() {
         if (searchInput) searchInput.addEventListener('input', render);
         if (locationSelect) locationSelect.addEventListener('change', render);
         if (clearBtn) clearBtn.addEventListener('click', resetTheatreFilters);
+        window.addEventListener('hashchange', () => {
+            applyTheatreUrlParams();
+            render();
+        });
 
     } catch (e) {
         console.warn('Theatre load failure:', e);
@@ -1342,10 +1386,9 @@ async function loadNewsDirectory() {
             .filter(n => n.status === 'published')
             .sort((a, b) => (Number(a.rank) || 999) - (Number(b.rank) || 999));
 
-        // Check for URL query params (e.g. ?category=Spotlight or ?q=panto)
-        const urlParams = new URLSearchParams(window.location.search);
-        const initialQuery = urlParams.get('q') || '';
-        const initialCategory = urlParams.get('category') || 'all';
+        // Check for URL hash or legacy query params (e.g. #category=Spotlight or #q=panto)
+        const initialQuery = getUrlFilterParam('q') || '';
+        const initialCategory = getUrlFilterParam('category') || 'all';
 
         if (initialQuery && searchInput) {
             searchInput.value = initialQuery;
@@ -1689,7 +1732,7 @@ function buildFeaturedWhatsOnCardHTML(s) {
     const shortDesc = plainDesc.length > 120 ? plainDesc.substring(0, 120) + '...' : plainDesc;
 
     return `
-    <a href="whats-on.html?q=${encodeURIComponent(s.title)}" class="card whatson-featured-card clickable-card" aria-label="View What's On details for ${s.title}">
+    <a href="whats-on.html#q=${encodeURIComponent(s.title)}" class="card whatson-featured-card clickable-card" aria-label="View What's On details for ${s.title}">
         <div class="card-image-wrap">
             <img src="images/${s.image}" alt="Production poster for ${s.title}" loading="lazy" decoding="async">
         </div>
@@ -1751,7 +1794,7 @@ function buildWhatsOnCardHTML(s) {
                 <li>
                     <i class="fa-solid fa-location-dot"></i>
                     <span>
-                        <a href="theatre-guide.html?q=${encodeURIComponent((s.venue || '').split(',')[0].replace(/\s*\([^)]*\)/g, '').trim())}" title="View accessibility &amp; sensory guide for ${s.venue}" style="color: inherit; text-decoration: underline; text-decoration-color: var(--color-primary); text-underline-offset: 3px; font-weight: 600;">${s.venue}</a>
+                        <a href="theatre-guide.html#q=${encodeURIComponent((s.venue || '').split(',')[0].replace(/\s*\([^)]*\)/g, '').trim())}" title="View accessibility &amp; sensory guide for ${s.venue}" style="color: inherit; text-decoration: underline; text-decoration-color: var(--color-primary); text-underline-offset: 3px; font-weight: 600;">${s.venue}</a>
                     </span>
                 </li>
                 <li><i class="fa-solid fa-calendar-days"></i> <span>${s.dates}</span></li>
@@ -1761,7 +1804,7 @@ function buildWhatsOnCardHTML(s) {
             <div style="margin-top: auto; display: flex; gap: 12px; flex-wrap: wrap;">
                 ${s.ticketLink ? `<a href="${s.ticketLink}" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">Book Tickets</a>` : ''}
                 ${s.siteLink ? `<a href="${s.siteLink}" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">Production Website</a>` : ''}
-                <a href="theatre-guide.html?q=${encodeURIComponent((s.venue || '').split(',')[0].replace(/\s*\([^)]*\)/g, '').trim())}" class="btn btn-secondary" style="background: transparent; color: var(--color-accent); border: 1.5px solid var(--color-accent);"><i class="fa-solid fa-universal-access"></i> Venue Access Guide</a>
+                <a href="theatre-guide.html#q=${encodeURIComponent((s.venue || '').split(',')[0].replace(/\s*\([^)]*\)/g, '').trim())}" class="btn btn-secondary" style="background: transparent; color: var(--color-accent); border: 1.5px solid var(--color-accent);"><i class="fa-solid fa-universal-access"></i> Venue Access Guide</a>
             </div>
         </div>
     </article>`;
@@ -1805,7 +1848,7 @@ function buildTheatreCardHTML(t) {
             </div>
             <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px;">
                 ${t.website ? `<a href="${t.website}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary"><i class="fa-solid fa-arrow-up-right-from-square"></i> Visit Theatre Website</a>` : ''}
-                <a href="whats-on.html?q=${encodeURIComponent(showSearchQuery)}" class="btn btn-secondary" style="background: transparent; color: var(--color-primary); border: 1.5px solid var(--color-primary);"><i class="fa-solid fa-calendar-days"></i> Upcoming Shows Here</a>
+                <a href="whats-on.html#q=${encodeURIComponent(showSearchQuery)}" class="btn btn-secondary" style="background: transparent; color: var(--color-primary); border: 1.5px solid var(--color-primary);"><i class="fa-solid fa-calendar-days"></i> Upcoming Shows Here</a>
             </div>
         </div>
     </article>`;
@@ -2204,9 +2247,8 @@ async function loadFamilyGuidesDirectory() {
             injectDynamicGuidesSchema(loadedGuidesCatalog);
         }
 
-        const urlParams = new URLSearchParams(window.location.search);
-        const initialQuery = urlParams.get('q') || '';
-        const autoOpenGuideId = urlParams.get('guide') || urlParams.get('open');
+        const initialQuery = getUrlFilterParam('q') || '';
+        const autoOpenGuideId = getUrlFilterParam('guide') || getUrlFilterParam('open');
 
         if (initialQuery && searchInput) {
             searchInput.value = initialQuery;
@@ -2299,6 +2341,15 @@ async function loadFamilyGuidesDirectory() {
                 render();
             });
         }
+
+        window.addEventListener('hashchange', () => {
+            const updatedQ = getUrlFilterParam('q');
+            if (updatedQ !== null && searchInput) {
+                searchInput.value = updatedQ;
+                visibleCount = PAGE_SIZE;
+                render();
+            }
+        });
 
         if (autoOpenGuideId) {
             const target = loadedGuidesCatalog.find(g => g.id === autoOpenGuideId);
